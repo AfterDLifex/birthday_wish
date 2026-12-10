@@ -15,6 +15,7 @@ import { GamesComponent } from './features/games/games';
 import { WishesComponent } from './features/wishes/wishes';
 import { SkyComponent } from './features/sky/sky';
 import { VowComponent } from './features/vow/vow';
+import { SpecialComponent } from './features/special/special';
 
 const TABS = [
   { id: 'story', icon: 'i-book', label: 'Story' },
@@ -23,6 +24,7 @@ const TABS = [
   { id: 'games', icon: 'i-game', label: 'Games' },
   { id: 'wishes', icon: 'i-heart', label: 'Wishes' },
   { id: 'sky', icon: 'i-constellation', label: 'Sky' },
+  { id: 'special', icon: 'i-cake', label: 'Special' },
   { id: 'vow', icon: 'i-seal', label: 'Vow' },
 ] as const;
 
@@ -38,6 +40,7 @@ const TABS = [
     WishesComponent,
     SkyComponent,
     VowComponent,
+    SpecialComponent,
   ],
   templateUrl: './app.html',
 })

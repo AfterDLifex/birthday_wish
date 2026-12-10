@@ -1,0 +1,52 @@
+<div class="section-heading">
+  <h2>Just For You</h2>
+  <p>A little corner of the universe, reserved only for her ✦</p>
+</div>
+
+<div class="life-timer">
+  <h3>✦ Countdown to Her Day ✦</h3>
+  <p class="life-sub">Until the 23rd of August arrives again</p>
+  @if (countdown().isToday) {
+    <div class="today-banner">Today is her day — happy birthday, Rishika ✦</div>
+  } @else {
+    <div class="timer-grid">
+      <div class="timer-box"><div class="timer-num">{{ countdown().days }}</div><div class="timer-unit">Days</div></div>
+      <div class="timer-box"><div class="timer-num">{{ pad2(countdown().hours) }}</div><div class="timer-unit">Hours</div></div>
+      <div class="timer-box"><div class="timer-num">{{ pad2(countdown().mins) }}</div><div class="timer-unit">Minutes</div></div>
+      <div class="timer-box"><div class="timer-num">{{ pad2(countdown().secs) }}</div><div class="timer-unit">Seconds</div></div>
+    </div>
+  }
+</div>
+
+<div class="hug-stage">
+  <button class="hug-btn glow-btn" id="hugBtn" type="button" (click)="hug()">🤍 Send a hug</button>
+  <p class="hug-sub">Tap it — she deserves the whole sky</p>
+</div>
+
+<div class="section-heading" style="margin-top:44px;">
+  <h2>Open When…</h2>
+  <p>Little letters, sealed until the right moment ✦ tap to open</p>
+</div>
+<div class="ow-grid">
+  @for (card of openWhen; track card.title; let i = $index) {
+    <div class="flip-card" id="ow{{ i }}" role="button" tabindex="0" [attr.aria-label]="card.title" (click)="toggleCard(i)" (keydown.enter)="toggleCard(i)">
+      <div class="flip-inner" [class.flipped]="flipped()[i]">
+        <div class="flip-face flip-front">
+          <span class="num">Letter {{ i + 1 }}</span>
+          <span class="big">❥</span>
+          <span class="hint">Tap to open</span>
+        </div>
+        <div class="flip-face flip-back ow-back">
+          <div class="ow-title">{{ card.title }}</div>
+          <div class="ow-text">{{ card.text }}</div>
+        </div>
+      </div>
+    </div>
+  }
+</div>
+
+<div class="note-card">
+  <h3>✦ A Note From the Stars ✦</h3>
+  <p class="note-text">{{ note() }}</p>
+  <button class="btn-mini" id="noteBtn" type="button" (click)="newNote()">Another note</button>
+</div>

@@ -42,6 +42,10 @@
       <app-sky></app-sky>
     </section>
 
+    <section id="special" class="tab-pane" [class.show]="activeTab() === 'special'">
+      <app-special></app-special>
+    </section>
+
     <section id="vow" class="tab-pane" [class.show]="activeTab() === 'vow'">
       <app-vow></app-vow>
     </section>
