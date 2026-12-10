@@ -1,6 +1,6 @@
 <div class="section-heading">
   <h2>Playground of Constellations</h2>
-  <p>Eight little galaxies ✦ take your time, stay a while</p>
+  <p>Twelve little galaxies ✦ take your time, stay a while</p>
 </div>
 <div class="games-wrapper">
 
@@ -93,6 +93,51 @@
     </div>
     <div class="mini-stats"><span>Score <b id="quizScore">0</b></span></div>
     <div class="game-actions"><button class="btn-mini" id="quizBtn" type="button" (click)="games.startQuiz()">Start Quiz</button></div>
+  </div>
+
+  <div class="game-card">
+    <h3 class="game-title"><svg class="icon"><use href="#i-heart"/></svg> Love Calculator</h3>
+    <p class="game-sub">How much does the universe approve?</p>
+    <div class="lc-row">
+      <input class="wish-input" id="lcName1" type="text" maxlength="24" placeholder="Your name">
+      <input class="wish-input" id="lcName2" type="text" maxlength="24" placeholder="Her name">
+    </div>
+    <div class="lc-result-row">
+      <div class="lc-result" id="lcResult">?</div>
+      <div class="lc-msg" id="lcMsg">Enter two names and let the stars decide ✦</div>
+    </div>
+    <div class="game-actions"><button class="btn-mini" id="lcBtn" type="button" (click)="games.calculateLove()">Calculate</button></div>
+  </div>
+
+  <div class="game-card">
+    <h3 class="game-title"><svg class="icon"><use href="#i-star"/></svg> Name a Star</h3>
+    <p class="game-sub">Register a star in her honour</p>
+    <div class="star-name-out" id="starNameOut"><div class="star-name-sub">Press the button — the cosmos is listening ✦</div></div>
+    <div class="game-actions"><button class="btn-mini" id="starNameBtn" type="button" (click)="games.nameStar()">Name a star</button></div>
+  </div>
+
+  <div class="game-card">
+    <h3 class="game-title"><svg class="icon"><use href="#i-sparkle"/></svg> Heart Rush</h3>
+    <p class="game-sub">20 seconds — catch every floating heart</p>
+    <div class="rush-zone" id="rushZone"></div>
+    <div class="mini-stats">
+      <span>Caught <b id="rushScore">0</b></span>
+      <span>Best <b id="rushBest">0</b></span>
+      <span>Time <b id="rushTime">20</b>s</span>
+    </div>
+    <div class="game-actions"><button class="btn-mini" id="rushBtn" type="button" (click)="games.startHeartRush()">Start</button></div>
+  </div>
+
+  <div class="game-card">
+    <h3 class="game-title"><svg class="icon"><use href="#i-gift"/></svg> Wish Wheel</h3>
+    <p class="game-sub">Spin for a wish written in starlight</p>
+    <div class="wheel-wrap">
+      <div class="wheel-pointer">▼</div>
+      <div class="wheel" id="wishWheel"></div>
+      <div class="wheel-hub"><svg class="icon"><use href="#i-star"/></svg></div>
+    </div>
+    <div class="wheel-result" id="wheelResult">Spin the wheel ✦</div>
+    <div class="game-actions"><button class="btn-mini" id="wheelBtn" type="button" (click)="games.spinWishWheel()">Spin</button></div>
   </div>
 
 </div>

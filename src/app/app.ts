@@ -4,6 +4,8 @@ import { AudioService } from './core/services/audio.service';
 import { ToastService } from './core/services/toast.service';
 import { GamesService } from './features/games/services/games.service';
 import { DrawCanvasService } from './features/wishes/services/draw-canvas.service';
+import { HeartTrailService } from './core/services/heart-trail.service';
+import { SecretService } from './core/services/secret.service';
 import { IntroComponent } from './features/intro/intro';
 import { FloatingActionsComponent } from './shared/floating-actions/floating-actions';
 import { StoryComponent } from './features/story/story';
@@ -45,6 +47,8 @@ export class App implements AfterViewInit, OnDestroy {
   private toast = inject(ToastService);
   private games = inject(GamesService);
   private drawCanvas = inject(DrawCanvasService);
+  private heartTrail = inject(HeartTrailService);
+  private secret = inject(SecretService);
 
   protected readonly tabs = TABS;
   protected readonly activeTab = signal<string>('story');
@@ -64,6 +68,7 @@ export class App implements AfterViewInit, OnDestroy {
       this.drawCanvas.fit();
     }, 300);
   };
+  private onKeydown = (e: KeyboardEvent) => this.secret.handleKey(e.key);
   private onLoad = () => {
     this.drawCanvas.fit();
     this.story()?.animateLove();
@@ -103,7 +108,9 @@ export class App implements AfterViewInit, OnDestroy {
   ngAfterViewInit(): void {
     this.fx.init();
     this.games.rebuildAll();
+    this.heartTrail.init();
     window.addEventListener('scroll', this.onScroll, { passive: true });
+    window.addEventListener('keydown', this.onKeydown);
     window.addEventListener('resize', this.onResize, { passive: true });
     window.addEventListener('orientationchange', this.onOrientation);
     window.addEventListener('load', this.onLoad);
@@ -112,6 +119,7 @@ export class App implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     window.removeEventListener('scroll', this.onScroll);
+    window.removeEventListener('keydown', this.onKeydown);
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('orientationchange', this.onOrientation);
     window.removeEventListener('load', this.onLoad);

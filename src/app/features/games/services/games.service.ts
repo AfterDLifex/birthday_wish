@@ -10,6 +10,10 @@ import { StarEchoService } from './star-echo.service';
 import { BubblePopService } from './bubble-pop.service';
 import { HeartPuzzleService } from './heart-puzzle.service';
 import { QuizService } from './quiz.service';
+import { LoveCalculatorService } from './love-calculator.service';
+import { StarNamingService } from './star-naming.service';
+import { HeartRushService } from './heart-rush.service';
+import { WishWheelService } from './wish-wheel.service';
 
 @Injectable({ providedIn: 'root' })
 export class GamesService {
@@ -23,6 +27,10 @@ export class GamesService {
   private bubblePop = inject(BubblePopService);
   private puzzle = inject(HeartPuzzleService);
   private quiz = inject(QuizService);
+  private loveCalc = inject(LoveCalculatorService);
+  private starNaming = inject(StarNamingService);
+  private heartRush = inject(HeartRushService);
+  private wishWheel = inject(WishWheelService);
 
   rebuildAll(): void {
     try {
@@ -57,6 +65,8 @@ export class GamesService {
     if (sb) sb.textContent = String(this.starEcho.best);
     const bb = qs('#bubbleBest');
     if (bb) bb.textContent = String(this.bubblePop.best);
+    const rb = qs('#rushBest');
+    if (rb) rb.textContent = String(this.heartRush.best);
   }
 
   resetMemory(): void {
@@ -104,5 +114,25 @@ export class GamesService {
   startQuiz(): void {
     this.audio.click();
     this.quiz.start();
+  }
+
+  calculateLove(): void {
+    this.audio.click();
+    this.loveCalc.calculate();
+  }
+
+  nameStar(): void {
+    this.audio.click();
+    this.starNaming.name();
+  }
+
+  startHeartRush(): void {
+    this.audio.click();
+    this.heartRush.start();
+  }
+
+  spinWishWheel(): void {
+    this.audio.click();
+    this.wishWheel.spin();
   }
 }
