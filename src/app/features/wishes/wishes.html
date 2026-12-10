@@ -1,0 +1,38 @@
+<div class="section-heading">
+  <h2>Secret Wishes</h2>
+  <p>Tap each card to reveal what the stars whispered</p>
+</div>
+<div class="memory-cards" id="wishCards"></div>
+
+<div class="section-heading" style="margin-top:40px;">
+  <h2>Trace Your Own Wish</h2>
+  <p>Draw with stardust — on phone or desktop</p>
+</div>
+
+<div class="draw-wrap">
+  <canvas id="drawCanvas"></canvas>
+  <div class="canvas-tools">
+    <button class="swatch active" type="button" data-color="#e9cf9c" style="background:#e9cf9c" aria-label="Gold" (click)="selectSwatch('#e9cf9c', $event)"></button>
+    <button class="swatch" type="button" data-color="#8b95f0" style="background:#8b95f0" aria-label="Lavender" (click)="selectSwatch('#8b95f0', $event)"></button>
+    <button class="swatch" type="button" data-color="#f0a3b8" style="background:#f0a3b8" aria-label="Rose" (click)="selectSwatch('#f0a3b8', $event)"></button>
+    <button class="swatch" type="button" data-color="#5fe0c0" style="background:#5fe0c0" aria-label="Mint" (click)="selectSwatch('#5fe0c0', $event)"></button>
+    <button class="btn-mini" id="clearCanvas" type="button" (click)="draw.clear()">Clear sky</button>
+    <button class="btn-mini" id="saveCanvas" type="button" (click)="draw.save()">Keep wish</button>
+  </div>
+</div>
+
+<div class="wish-jar">
+  <h3>✦ The Wish Jar ✦</h3>
+  <div class="wish-input-row">
+    <input class="wish-input" #wishInput id="wishInput" type="text" maxlength="120" placeholder="Write a wish for Rishika…" (keydown)="onWishKeydown($event, wishInput)">
+    <button class="glow-btn" id="wishAdd" type="button" style="padding:12px 28px;font-size:12px;" (click)="addWish(wishInput)">Add</button>
+  </div>
+  <ul class="wish-list" id="wishList">
+    @if (jar.wishes().length === 0) {
+      <li class="wish-empty" style="display:block;">The jar is empty — add the first wish ✦</li>
+    }
+    @for (w of jar.wishes(); track $index) {
+      <li>{{ w }}</li>
+    }
+  </ul>
+</div>

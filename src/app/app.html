@@ -1,0 +1,53 @@
+<div class="cosmos"></div>
+<div class="nebula"></div>
+<canvas id="fxCanvas"></canvas>
+<div class="scroll-progress"><div #progressBar id="progressBar"></div></div>
+
+<app-intro (opened)="onIntroOpened()"></app-intro>
+
+<app-floating-actions></app-floating-actions>
+
+<div class="wrapper">
+  <div class="glass-panel">
+
+    <nav class="tab-strip" role="tablist">
+      @for (t of tabs; track t.id) {
+        <button class="tab" [class.active]="activeTab() === t.id" type="button" role="tab" [attr.aria-selected]="activeTab() === t.id" (click)="setTab(t.id, $any($event.currentTarget))">
+          <svg class="icon"><use [attr.href]="'#' + t.icon"/></svg> {{ t.label }}
+        </button>
+      }
+    </nav>
+
+    <section id="story" class="tab-pane" [class.show]="activeTab() === 'story'">
+      <app-story></app-story>
+    </section>
+
+    <section id="connection" class="tab-pane" [class.show]="activeTab() === 'connection'">
+      <app-connection></app-connection>
+    </section>
+
+    <section id="poems" class="tab-pane" [class.show]="activeTab() === 'poems'">
+      <app-poems></app-poems>
+    </section>
+
+    <section id="games" class="tab-pane" [class.show]="activeTab() === 'games'">
+      <app-games></app-games>
+    </section>
+
+    <section id="wishes" class="tab-pane" [class.show]="activeTab() === 'wishes'">
+      <app-wishes></app-wishes>
+    </section>
+
+    <section id="sky" class="tab-pane" [class.show]="activeTab() === 'sky'">
+      <app-sky></app-sky>
+    </section>
+
+    <section id="vow" class="tab-pane" [class.show]="activeTab() === 'vow'">
+      <app-vow></app-vow>
+    </section>
+
+  </div>
+  <div class="footer-deco">Made with starlight ✦ for Rishika</div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>

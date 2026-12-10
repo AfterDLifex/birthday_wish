@@ -1,0 +1,98 @@
+<div class="section-heading">
+  <h2>Playground of Constellations</h2>
+  <p>Eight little galaxies ✦ take your time, stay a while</p>
+</div>
+<div class="games-wrapper">
+
+  <div class="game-card">
+    <h3 class="game-title"><svg class="icon"><use href="#i-grid"/></svg> Memory of Us</h3>
+    <p class="game-sub">8 pairs of celestial symbols</p>
+    <div class="memory-grid" id="memoryGrid"></div>
+    <div class="mini-stats">
+      <span>Moves <b id="memMoves">0</b></span>
+      <span>Pairs <b id="memPairs">0</b>/8</span>
+      <span>Time <b id="memTime">0</b>s</span>
+    </div>
+    <div class="game-actions"><button class="btn-mini" id="memReset" type="button" (click)="games.resetMemory()">Shuffle</button></div>
+  </div>
+
+  <div class="game-card">
+    <h3 class="game-title"><svg class="icon"><use href="#i-star"/></svg> Catch a Falling Star</h3>
+    <p class="game-sub">45 seconds — tap every star</p>
+    <div class="catch-zone" id="catchZone"></div>
+    <div class="mini-stats">
+      <span>Score <b id="catchScore">0</b></span>
+      <span>Best <b id="catchBest">0</b></span>
+      <span>Time <b id="catchTime">45</b>s</span>
+    </div>
+    <div class="game-actions"><button class="btn-mini" id="catchBtn" type="button" (click)="games.startCatch()">Start</button></div>
+  </div>
+
+  <div class="game-card">
+    <h3 class="game-title"><svg class="icon"><use href="#i-search"/></svg> Words of the Stars</h3>
+    <p class="game-sub">Tap the first letter of each word</p>
+    <div class="word-search-grid" id="wsGrid"></div>
+    <div class="word-chips" id="wsChips"></div>
+    <div class="game-actions"><button class="btn-mini" id="wsReset" type="button" (click)="games.resetWordSearch()">New Puzzle</button></div>
+  </div>
+
+  <div class="game-card">
+    <h3 class="game-title"><svg class="icon"><use href="#i-constellation"/></svg> Trace the Constellation</h3>
+    <p class="game-sub">Connect the stars in order</p>
+    <div class="constellation-map" id="constMap"><svg class="const-svg" id="constSvg"></svg></div>
+    <div class="mini-stats"><span id="constStatus">0 / 7 stars</span></div>
+    <div class="game-actions"><button class="btn-mini" id="constReset" type="button" (click)="games.resetConstellation()">Reset</button></div>
+  </div>
+
+  <div class="game-card">
+    <h3 class="game-title"><svg class="icon"><use href="#i-music"/></svg> Echo the Stars</h3>
+    <p class="game-sub">Watch the sequence, then repeat</p>
+    <div class="simon-board" id="simonBoard">
+      <button class="simon-pad" data-color="0" type="button" (click)="games.starEchoPad(0)"><span>✦</span></button>
+      <button class="simon-pad" data-color="1" type="button" (click)="games.starEchoPad(1)"><span>☾</span></button>
+      <button class="simon-pad" data-color="2" type="button" (click)="games.starEchoPad(2)"><span>❋</span></button>
+      <button class="simon-pad" data-color="3" type="button" (click)="games.starEchoPad(3)"><span>★</span></button>
+    </div>
+    <div class="mini-stats">
+      <span>Level <b id="simonLevel">0</b></span>
+      <span>Best <b id="simonBest">0</b></span>
+    </div>
+    <div class="game-actions"><button class="btn-mini" id="simonBtn" type="button" (click)="games.startStarEcho()">Start</button></div>
+  </div>
+
+  <div class="game-card">
+    <h3 class="game-title"><svg class="icon"><use href="#i-bubble"/></svg> Bubble Pop</h3>
+    <p class="game-sub">30 seconds — pop as many as you can</p>
+    <div class="bubble-zone" id="bubbleZone"></div>
+    <div class="mini-stats">
+      <span>Popped <b id="bubbleScore">0</b></span>
+      <span>Best <b id="bubbleBest">0</b></span>
+      <span>Time <b id="bubbleTime">30</b>s</span>
+    </div>
+    <div class="game-actions"><button class="btn-mini" id="bubbleBtn" type="button" (click)="games.startBubble()">Start</button></div>
+  </div>
+
+  <div class="game-card">
+    <h3 class="game-title"><svg class="icon"><use href="#i-puzzle"/></svg> Puzzle of Hearts</h3>
+    <p class="game-sub">Slide tiles to arrange 1 → 8</p>
+    <div class="puzzle-board" id="puzzleBoard"></div>
+    <div class="mini-stats">
+      <span>Moves <b id="puzzleMoves">0</b></span>
+      <span id="puzzleWin" style="color:var(--mint);display:none;">✦ Solved ✦</span>
+    </div>
+    <div class="game-actions"><button class="btn-mini" id="puzzleBtn" type="button" (click)="games.resetPuzzle()">New Shuffle</button></div>
+  </div>
+
+  <div class="game-card">
+    <h3 class="game-title"><svg class="icon"><use href="#i-quiz"/></svg> How Well Do You Know?</h3>
+    <p class="game-sub">A little quiz, made with love</p>
+    <div class="quiz-wrap">
+      <div class="quiz-progress" id="quizProg">Question 1 / 6</div>
+      <div class="quiz-q" id="quizQ">Press Start to begin ✦</div>
+      <div class="quiz-opts" id="quizOpts"></div>
+    </div>
+    <div class="mini-stats"><span>Score <b id="quizScore">0</b></span></div>
+    <div class="game-actions"><button class="btn-mini" id="quizBtn" type="button" (click)="games.startQuiz()">Start Quiz</button></div>
+  </div>
+
+</div>

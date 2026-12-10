@@ -1,0 +1,43 @@
+<div class="story-hero">
+  <div class="hero-copy">
+    <h1 class="soul-name">Rishika</h1>
+    <div class="sub-date">23 August 2002 — Starlight Weaves</div>
+    <p class="story-para"><strong>Every soul carries a signature.</strong> Yours is etched in constellations — a gentle force that quietly pulls the universe a little closer to warmth.</p>
+    <button class="glow-btn" id="magicBtn" type="button" (click)="igniteSky()"><svg class="icon"><use href="#i-sparkle"/></svg> Ignite the sky <svg class="icon"><use href="#i-sparkle"/></svg></button>
+  </div>
+  <div class="hero-orbit">
+    <div class="hero-orbit-core"><svg class="icon" style="width:100%;height:100%"><use href="#i-moon"/></svg></div>
+  </div>
+</div>
+
+<div class="life-timer">
+  <h3>✦ Living In Your Orbit ✦</h3>
+  <p class="life-sub">Every moment since your star arrived</p>
+  <div class="timer-grid">
+    <div class="timer-box"><div class="timer-num">{{ elapsed().years }}</div><div class="timer-unit">Years</div></div>
+    <div class="timer-box"><div class="timer-num">{{ elapsed().months }}</div><div class="timer-unit">Months</div></div>
+    <div class="timer-box"><div class="timer-num">{{ elapsed().days }}</div><div class="timer-unit">Days</div></div>
+    <div class="timer-box"><div class="timer-num">{{ pad2(elapsed().hours) }}</div><div class="timer-unit">Hours</div></div>
+    <div class="timer-box"><div class="timer-num">{{ pad2(elapsed().mins) }}</div><div class="timer-unit">Minutes</div></div>
+    <div class="timer-box"><div class="timer-num">{{ pad2(elapsed().secs) }}</div><div class="timer-unit">Seconds</div></div>
+  </div>
+</div>
+
+<div class="story-highlights">
+  <div class="highlight-card"><svg class="icon"><use href="#i-infinity"/></svg><b>∞</b><span>One endless story</span></div>
+  <div class="highlight-card"><svg class="icon"><use href="#i-sparkle"/></svg><b>5</b><span>Sacred promises</span></div>
+  <div class="highlight-card"><svg class="icon"><use href="#i-star"/></svg><b>23.08</b><span>A star-marked day</span></div>
+</div>
+
+<p class="story-para" style="text-align:center;margin-inline:auto;">We were never strangers. In the <em>first dream</em> we walked a bridge of moons. In the second, we were two sunflowers turning toward the same dawn.</p>
+<p class="story-para" style="text-align:center;margin-inline:auto;">I have searched for you in the silence of galaxies, in the rhythm of sacred chants. <strong>Always the same flame.</strong></p>
+
+<div class="quote-block">“The stars didn’t align by chance — they were patiently waiting for your story to unfold.”</div>
+
+<div class="love-meter" id="loveMeter">
+  <h3>Constellation of Us</h3>
+  <div class="meter-track"><div class="meter-fill" [style.width.%]="loveWidth()"></div></div>
+  <div class="meter-label"><span>Yesterday</span><span>{{ lovePct() }}%</span><span>Forever</span></div>
+</div>
+
+<div class="signature">Forever &amp; Always</div>

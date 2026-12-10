@@ -1,0 +1,119 @@
+<div class="section-heading">
+  <h2>Little Poems for You</h2>
+  <p>Written between heartbeats ✦ tap a title to read</p>
+</div>
+<div class="poem-tabs">
+  @for (p of poems; track p.id) {
+    <button class="poem-pill" [class.active]="active() === p.id" type="button" (click)="select(p.id)">{{ p.pill }}</button>
+  }
+</div>
+<div class="poem-stage">
+  <article class="poem-card" [class.show]="active() === 'p1'" [class.style-serif]="true" id="p1">
+    <div class="poem-kicker">✦ i. a quiet revelation ✦</div>
+    <h3>The Sky Learned Your Name</h3>
+    <div class="poem-body">Before I knew you, the stars were only stars —
+distant, distant, distant,
+like a language no one spoke.
+
+And then you arrived,
+the way morning arrives,
+without asking, without knocking,
+just there,
+and suddenly every constellation
+was trying to spell your name.
+
+I did not fall in love.
+I noticed — the way you notice
+that the room was always warm
+and you had only just
+learned what cold was.</div>
+    <div class="poem-end">✦</div>
+  </article>
+  <article class="poem-card" [class.show]="active() === 'p2'" [class.style-free]="true" id="p2">
+    <div class="poem-kicker">✦ ii. what i noticed first ✦</div>
+    <h3>A Small Thing</h3>
+    <div class="poem-body">It was not your face
+or your voice
+or anything you said on purpose.
+
+It was how you paused
+before you laughed —
+that tiny breath of hesitation,
+as if joy needed to be invited in.
+
+I fell in love with that pause.
+With the moment before you became yourself.
+Because that is where
+the truest part of a person hides,
+and it was hiding
+right in front of me.</div>
+    <div class="poem-end">✦</div>
+  </article>
+  <article class="poem-card" [class.show]="active() === 'p3'" [class.style-sonnet]="true" id="p3">
+    <div class="poem-kicker">✦ iii. a promise in disguise ✦</div>
+    <h3>If You Forget</h3>
+    <div class="poem-body">If you forget tomorrow, or forget me,
+Or if the years erase my face and name,
+Remember this, if nothing else can be —
+That once, a stranger quietly became
+A home you didn't know you needed. Yes,
+And once, some voice said stay, and you said yes,
+And once, the sky rearranged itself to fit
+The shape of you, and I was here for it.
+
+So if the world forgets to be gentle — know
+That someone keeps your laughter in a room
+Where no one steals it, no one lets it go,
+And every morning, it still finds you. Soon
+You'll hear it in the way the morning comes,
+Softly, softly, softly — like it hums.</div>
+    <div class="poem-end">✦</div>
+  </article>
+  <article class="poem-card" [class.show]="active() === 'p4'" [class.style-hand]="true" id="p4">
+    <div class="poem-kicker">✦ iv. quietly, about you ✦</div>
+    <h3>Ordinary Magic</h3>
+    <div class="poem-body">You do ordinary things
+in an extraordinary way.
+
+You make tea like it's a ceremony.
+You text like it's a language
+only the two of us know.
+You worry like it's a form of prayer.
+
+And I keep thinking —
+if this is what ordinary looks like
+when it's next to you,
+then I have no idea
+what extraordinary is,
+and I don't think I want to.
+
+Because this — this quiet, small,
+perfectly imperfect, non-cinematic
+life of ours —
+is the best thing
+I never planned.</div>
+    <div class="poem-end">✦</div>
+  </article>
+  <article class="poem-card" [class.show]="active() === 'p5'" [class.style-serif]="true" id="p5">
+    <div class="poem-kicker">✦ v. for the small hours ✦</div>
+    <h3>Night Letter</h3>
+    <div class="poem-body">Tonight the moon is doing that thing
+where it tries to look smaller than it is —
+hiding behind clouds, pretending it isn't
+holding the whole ocean in place.
+
+I know that trick.
+I do it too.
+Pretend to be less
+than what I feel for you.
+
+But the moon still moves the water.
+And I still —
+quietly, stubbornly, beautifully —
+am moved by you.
+
+Sleep well, love. The night has you.
+And I have the thought of you.</div>
+    <div class="poem-end">✦</div>
+  </article>
+</div>

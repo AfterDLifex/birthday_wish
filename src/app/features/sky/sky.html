@@ -1,0 +1,15 @@
+<div class="section-heading">
+  <h2>The Sky We Share</h2>
+  <p>A few truths written between the stars</p>
+</div>
+<div class="story-highlights" style="max-width:900px;">
+  <div class="highlight-card"><svg class="icon"><use href="#i-sun"/></svg><b>Dawn</b><span>You make mornings possible</span></div>
+  <div class="highlight-card"><svg class="icon"><use href="#i-moon"/></svg><b>Dusk</b><span>You make nights feel safe</span></div>
+  <div class="highlight-card"><svg class="icon"><use href="#i-flame"/></svg><b>Always</b><span>You make the ordinary glow</span></div>
+</div>
+<div class="quote-block" style="text-align:center;">“If I could fold the sky into a letter, I’d send you every star you’ve ever wished on.”</div>
+<div class="life-timer">
+  <h3>✦ Today’s Sky Reading ✦</h3>
+  <p id="skyReading" style="font-family:var(--f-lora);font-style:italic;font-size:clamp(1.05rem,3vw,1.35rem);color:var(--gold-soft);line-height:1.7;margin-top:8px;transition:opacity .6s;" [style.opacity]="opacity()">{{ reading() }}</p>
+  <div class="game-actions" style="justify-content:center;margin-top:16px;"><button class="btn-mini" id="skyBtn" type="button" (click)="newReading()">Read again</button></div>
+</div>
