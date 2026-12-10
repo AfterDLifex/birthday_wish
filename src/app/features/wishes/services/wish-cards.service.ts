@@ -10,6 +10,8 @@ const WISHES = [
   { icon: '∞', text: 'May you never run out of reasons to smile at ordinary mornings.' },
   { icon: '★', text: 'May every dream you whisper to the dark find its way back to you.' },
   { icon: '❥', text: 'May you be held, always, by something kinder than the world.' },
+  { icon: '☀', text: 'May your shadows always be small and your dawns always be gold.' },
+  { icon: '❀', text: 'May you bloom exactly where you are planted — beautifully, unapologetically.' },
 ];
 
 @Injectable({ providedIn: 'root' })

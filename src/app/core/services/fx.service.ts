@@ -27,6 +27,15 @@ interface Star {
   dir: number;
 }
 
+interface ShootingStar {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+}
+
 const COLORS = ['#e9cf9c', '#8b95f0', '#f0a3b8', '#5fe0c0', '#ffffff', '#ffd97a'];
 
 @Injectable({ providedIn: 'root' })
@@ -35,6 +44,8 @@ export class FxService {
   private ctx: CanvasRenderingContext2D | null = null;
   private particles: Particle[] = [];
   private starField: Star[] = [];
+  private shootingStars: ShootingStar[] = [];
+  private nextShoot = 0;
   private dpr = 1;
   private running = false;
 
@@ -139,6 +150,37 @@ export class FxService {
         ctx.beginPath();
         ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
+      }
+      const now = performance.now();
+      if (now >= this.nextShoot) {
+        this.nextShoot = now + rnd(5000, 11000);
+        this.shootingStars.push({
+          x: rnd(window.innerWidth * 0.35, window.innerWidth * 0.95),
+          y: rnd(0, window.innerHeight * 0.35),
+          vx: -rnd(7, 11),
+          vy: rnd(2.5, 4.5),
+          life: 0,
+          maxLife: rnd(45, 75),
+        });
+      }
+      this.shootingStars = this.shootingStars.filter((s) => s.life < s.maxLife);
+      for (const s of this.shootingStars) {
+        s.life++;
+        s.x += s.vx;
+        s.y += s.vy;
+        const t = 1 - s.life / s.maxLife;
+        ctx.save();
+        ctx.globalAlpha = Math.max(t, 0) * 0.9;
+        const grad = ctx.createLinearGradient(s.x, s.y, s.x - s.vx * 9, s.y - s.vy * 9);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.lineTo(s.x - s.vx * 9, s.y - s.vy * 9);
+        ctx.stroke();
         ctx.restore();
       }
       this.particles = this.particles.filter((p) => p.alpha > 0 && p.y < window.innerHeight + 80);

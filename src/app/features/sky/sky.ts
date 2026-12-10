@@ -10,6 +10,13 @@ const READINGS = [
   'The sky says: rest. You have been carrying light for everyone else.',
   'A constellation rearranged itself today, just to spell your name.',
   'Somewhere, a star is falling and making your wish come true.',
+  'The sky kept your name written in light all day. It was showing off.',
+  'Mercury is in retrograde, but your luck is moving forward at light speed.',
+  'A comet passed by today and whispered your name to the moon.',
+  'The stars arranged themselves into a heart today. They do that for you.',
+  'Tonight, wish on the brightest star — it is the one thinking of you.',
+  'The cosmos says: you are the plot twist it is proudest of.',
+  'Somewhere above, a nebula is glowing pink in your honour.',
 ];
 
 @Component({

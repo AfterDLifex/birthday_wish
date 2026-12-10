@@ -36,6 +36,14 @@ const OPEN_WHEN = [
     title: 'Open When Today Was Hard',
     text: 'You do not have to be okay today. I will be here tomorrow, and the day after, and every day until you are.',
   },
+  {
+    title: 'Open When You Achieve Something',
+    text: 'I knew you would. I always knew. Now go celebrate like the universe owes you a parade — because it kind of does.',
+  },
+  {
+    title: 'Open When You Are Proud of Yourself',
+    text: 'Be proud loudly. You earned every bit of it, and I am your biggest fan in any galaxy.',
+  },
 ];
 
 const HUG_MESSAGES = [
@@ -43,6 +51,7 @@ const HUG_MESSAGES = [
   'Hug deployed — no returns needed ✦',
   'You are held, always ✦',
   'A warm squeeze, just for you ✦',
+  'Hug incoming — prepare to be loved ✦',
 ];
 
 const NOTES = [
@@ -54,6 +63,12 @@ const NOTES = [
   'Thank you for being the soft place I land.',
   'You are proof that magic is real and walks around in human form.',
   'I love you in the language of stars.',
+  'You are the reason ordinary Tuesdays feel like adventures.',
+  'If hugs were constellations, you would be the brightest one.',
+  'I keep your laugh saved in the folder marked “forever”.',
+  'You are my favourite plot twist and my favourite ending.',
+  'Every version of forever I imagine has you in it.',
+  'You make being known feel like being found.',
 ];
 
 @Component({

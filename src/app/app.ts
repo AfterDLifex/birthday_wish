@@ -6,6 +6,7 @@ import { GamesService } from './features/games/services/games.service';
 import { DrawCanvasService } from './features/wishes/services/draw-canvas.service';
 import { HeartTrailService } from './core/services/heart-trail.service';
 import { SecretService } from './core/services/secret.service';
+import { AmbientHeartsService } from './core/services/ambient-hearts.service';
 import { IntroComponent } from './features/intro/intro';
 import { FloatingActionsComponent } from './shared/floating-actions/floating-actions';
 import { StoryComponent } from './features/story/story';
@@ -52,6 +53,7 @@ export class App implements AfterViewInit, OnDestroy {
   private drawCanvas = inject(DrawCanvasService);
   private heartTrail = inject(HeartTrailService);
   private secret = inject(SecretService);
+  private ambientHearts = inject(AmbientHeartsService);
 
   protected readonly tabs = TABS;
   protected readonly activeTab = signal<string>('story');
@@ -72,6 +74,10 @@ export class App implements AfterViewInit, OnDestroy {
     }, 300);
   };
   private onKeydown = (e: KeyboardEvent) => this.secret.handleKey(e.key);
+  private onDblClick = (e: MouseEvent) => {
+    e.preventDefault();
+    this.fx.burst(e.clientX, e.clientY, 26);
+  };
   private onLoad = () => {
     this.drawCanvas.fit();
     this.story()?.animateLove();
@@ -112,8 +118,10 @@ export class App implements AfterViewInit, OnDestroy {
     this.fx.init();
     this.games.rebuildAll();
     this.heartTrail.init();
+    this.ambientHearts.init();
     window.addEventListener('scroll', this.onScroll, { passive: true });
     window.addEventListener('keydown', this.onKeydown);
+    window.addEventListener('dblclick', this.onDblClick);
     window.addEventListener('resize', this.onResize, { passive: true });
     window.addEventListener('orientationchange', this.onOrientation);
     window.addEventListener('load', this.onLoad);
@@ -123,6 +131,7 @@ export class App implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     window.removeEventListener('scroll', this.onScroll);
     window.removeEventListener('keydown', this.onKeydown);
+    window.removeEventListener('dblclick', this.onDblClick);
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('orientationchange', this.onOrientation);
     window.removeEventListener('load', this.onLoad);

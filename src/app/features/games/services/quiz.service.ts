@@ -17,6 +17,8 @@ const QUIZ: QuizQuestion[] = [
   { q: 'How many promises are kept for her?', opts: ['One', 'Three', 'Five', 'Seven'], a: 2 },
   { q: 'What colour is the sky she deserves?', opts: ['Grey', 'Whatever she wants it to be', 'Only blue', 'No colour'], a: 1 },
   { q: 'How long is forever, according to this page?', opts: ['A very long time', 'Exactly 100 years', 'As long as she wants', 'Not long enough for her'], a: 3 },
+  { q: 'What should you do when Rishika enters a room?', opts: ['Look away politely', 'Pretend you are busy', 'Smile like the stars just aligned', 'Check your phone'], a: 2 },
+  { q: 'Best gift for Rishika?', opts: ['A spreadsheet', 'A hug and a whole sky of stars', 'A toaster', 'More emails'], a: 1 },
 ];
 
 @Injectable({ providedIn: 'root' })

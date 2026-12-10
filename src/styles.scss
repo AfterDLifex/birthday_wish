@@ -400,3 +400,12 @@ img,svg{display:block;max-width:100%;}
 .note-card{max-width:720px;margin:0 auto;padding:clamp(20px,3.5vw,30px);border-radius:var(--r-md);background:linear-gradient(150deg,rgba(255,255,255,.045),rgba(255,255,255,.012));border:1px solid var(--gold-dim);text-align:center;}
 .note-card h3{font-family:var(--f-serif);font-style:italic;font-size:1.15rem;color:var(--gold);margin-bottom:14px;}
 .note-text{font-family:var(--f-garamond);font-style:italic;font-size:clamp(1.05rem,3vw,1.3rem);line-height:1.7;color:var(--gold-soft);margin-bottom:18px;min-height:60px;}
+
+/* ============ AMBIENT HEARTS ============ */
+.ambient-heart{position:fixed;bottom:-40px;z-index:59;pointer-events:none;font-weight:700;animation:ambientRise linear forwards;text-shadow:0 0 10px currentColor;will-change:transform;}
+@keyframes ambientRise{
+  0%{transform:translate(0,0) rotate(0deg) scale(.8);opacity:0;}
+  8%{opacity:1;}
+  50%{transform:translate(var(--sway,0px),-55vh) rotate(10deg) scale(1);}
+  100%{transform:translate(calc(var(--sway,0px)*-0.6),-112vh) rotate(-8deg) scale(1.1);opacity:0;}
+}
