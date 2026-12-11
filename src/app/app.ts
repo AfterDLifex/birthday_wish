@@ -18,6 +18,7 @@ import { SkyComponent } from './features/sky/sky';
 import { VowComponent } from './features/vow/vow';
 import { SpecialComponent } from './features/special/special';
 import { UniverseShellComponent } from './features/universe/universe-shell';
+import { WorldHubComponent } from './features/world/world-hub';
 
 const INTRO_KEY = 'rishika_intro_opened';
 
@@ -47,6 +48,7 @@ const TABS = [
     VowComponent,
     SpecialComponent,
     UniverseShellComponent,
+    WorldHubComponent,
   ],
   templateUrl: './app.html',
 })
@@ -61,7 +63,7 @@ export class App implements AfterViewInit, OnDestroy {
   private ambientHearts = inject(AmbientHeartsService);
 
   protected readonly tabs = TABS;
-  protected readonly activeTab = signal<string>('story');
+  protected readonly activeTab = signal<string>('hub');
 
   private story = viewChild(StoryComponent);
   private floating = viewChild(FloatingActionsComponent);

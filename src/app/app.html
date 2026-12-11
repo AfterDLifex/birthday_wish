@@ -7,16 +7,16 @@
 
 <app-floating-actions></app-floating-actions>
 
+@if (activeTab() !== 'hub') {
+  <button class="worlds-home" type="button" (click)="setTab('hub')">✦ Worlds</button>
+}
+
 <div class="wrapper">
   <div class="glass-panel">
 
-    <nav class="tab-strip" role="tablist">
-      @for (t of tabs; track t.id) {
-        <button class="tab" [class.active]="activeTab() === t.id" type="button" role="tab" [attr.aria-selected]="activeTab() === t.id" (click)="setTab(t.id, $any($event.currentTarget))">
-          <svg class="icon"><use [attr.href]="'#' + t.icon"/></svg> {{ t.label }}
-        </button>
-      }
-    </nav>
+    <section id="hub" class="tab-pane" [class.show]="activeTab() === 'hub'">
+      <app-world-hub (visit)="setTab($event)"></app-world-hub>
+    </section>
 
     <section id="story" class="tab-pane" [class.show]="activeTab() === 'story'">
       <app-story></app-story>
