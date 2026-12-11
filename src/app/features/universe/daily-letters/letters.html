@@ -1,0 +1,35 @@
+<div class="dl-head">
+  <h3>Today's Letter</h3>
+  <p class="dl-sub">One featured letter per day — the same one all day, yesterday's in the archive</p>
+</div>
+
+<div class="envelope" [class.open]="opened()" (click)="open()">
+  <div class="env-flap"></div>
+  <div class="env-body">
+    <div class="env-seal">✦</div>
+    <div class="env-hint">Someone left a little something for you…</div>
+  </div>
+  @if (opened()) {
+    <div class="letter-paper">
+      <div class="letter-kicker">{{ today.kind | uppercase }} ✦ {{ today.title }}</div>
+      <p class="letter-text">{{ today.message }}</p>
+      <div class="letter-sign">— from the stars</div>
+    </div>
+  }
+</div>
+
+<div class="dl-archive">
+  <h4>Letter Archive</h4>
+  @for (l of archive; track l.id) {
+    <div class="dl-item" [class.read]="readLetters().readLetters.includes(l.id)">
+      <button class="dl-item-btn" type="button" (click)="openArchive(l)">
+        <span class="dl-kind">{{ l.kind }}</span>
+        <span class="dl-title">{{ l.title }}</span>
+        <span class="dl-dot" [class.unread]="!readLetters().readLetters.includes(l.id)"></span>
+      </button>
+      @if (archiveOpen() === l.id) {
+        <p class="dl-msg">{{ l.message }}</p>
+      }
+    </div>
+  }
+</div>

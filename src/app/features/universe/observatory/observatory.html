@@ -1,0 +1,53 @@
+<div class="obs-head">
+  <h3>The Observatory</h3>
+  <p class="obs-sub">{{ discoveredCount() }} / {{ stars.length }} stars discovered</p>
+</div>
+
+<div class="obs-map">
+  <svg class="obs-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+    @for (c of constellations; track c.id) {
+      @if (constellationDone(c.id)) {
+        <polyline class="obs-line" [attr.points]="constellationStars(c.id).map(s => s.x + ',' + s.y).join(' ')" />
+      }
+    }
+  </svg>
+  @for (s of stars; track s.id) {
+    <button class="obs-star" type="button"
+      [class.found]="isDiscovered(s)"
+      [class.locked]="isLocked(s) && !isDiscovered(s)"
+      [style.left.%]="s.x" [style.top.%]="s.y" [style.width.px]="s.size * 4" [style.height.px]="s.size * 4"
+      [attr.aria-label]="s.title" (click)="select(s)">
+      <span class="obs-star-dot"></span>
+    </button>
+  }
+</div>
+
+<div class="obs-consts">
+  @for (c of constellations; track c.id) {
+    <div class="obs-const" [class.done]="constellationDone(c.id)">
+      <span class="obs-const-name">{{ c.name }}</span>
+      <span class="obs-const-msg">{{ constellationDone(c.id) ? c.message : constellationStars(c.id).filter(s => isDiscovered(s)).length + '/' + constellationStars(c.id).length + ' stars' }}</span>
+    </div>
+  }
+</div>
+
+@if (selected(); as s) {
+  <div class="uni-modal" (click)="selected.set(null)">
+    <div class="uni-modal-card" (click)="$event.stopPropagation()">
+      <div class="uni-modal-icon">✦</div>
+      <h4>{{ s.title }}</h4>
+      <p class="uni-modal-desc">{{ s.description }}</p>
+      @if (isLocked(s) && !isDiscovered(s)) {
+        <p class="uni-modal-locked">🔒 {{ s.lockedHint }}</p>
+      } @else {
+        <p class="uni-modal-reward">{{ s.reward }}</p>
+        @if (!isDiscovered(s)) {
+          <button class="glow-btn" type="button" (click)="discover()">Discover this star</button>
+        } @else {
+          <span class="uni-modal-found">✦ Already in your sky</span>
+        }
+      }
+      <button class="btn-mini" type="button" (click)="selected.set(null)">Close</button>
+    </div>
+  </div>
+}
