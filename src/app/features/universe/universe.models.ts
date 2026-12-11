@@ -70,3 +70,17 @@ export interface Surprise {
   body: string;
   requiresStars?: number;
 }
+
+export interface OpenWhenLetter {
+  title: string;
+  text: string;
+}
+
+export interface TimeCapsule {
+  id: string;
+  title: string;
+  hint: string;
+  message: string;
+  unlockDate?: string;
+  unlockDays?: number;
+}

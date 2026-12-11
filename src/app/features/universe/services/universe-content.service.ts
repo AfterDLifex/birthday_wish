@@ -5,8 +5,10 @@ import {
   DailyLetter,
   Flower,
   Memory,
+  OpenWhenLetter,
   StarDiscovery,
   Surprise,
+  TimeCapsule,
 } from '../universe.models';
 
 const LETTERS: DailyLetter[] = [
@@ -120,6 +122,55 @@ const STAR_NOTES = [
   'You do not have to discover everything today. This little universe will be here whenever you need it.',
 ];
 
+const OPEN_WHEN: OpenWhenLetter[] = [
+  { title: 'Open When You Miss Me', text: 'Close your eyes for a second. I am already there — in the quiet, in the warm, in every ordinary moment you almost miss.' },
+  { title: 'Open When You Smile', text: 'That smile? It rearranged something in the universe. Thank you for letting me witness it.' },
+  { title: 'Open When You Cannot Sleep', text: 'The night is big and you are not alone in it. I am keeping watch until morning finds you.' },
+  { title: 'Open When You Need a Hug', text: 'Consider this the longest, warmest hug ever folded into pixels. Keep it. It was made only for you.' },
+  { title: 'Open When Today Was Hard', text: 'You do not have to be okay today. I will be here tomorrow, and the day after, and every day until you are.' },
+  { title: 'Open When You Achieve Something', text: 'I knew you would. I always knew. Now go celebrate like the universe owes you a parade — because it kind of does.' },
+  { title: 'Open When You Are Proud of Yourself', text: 'Be proud loudly. You earned every bit of it, and I am your biggest fan in any galaxy.' },
+];
+
+const HUG_MESSAGES = [
+  'Sending the biggest hug in the galaxy ✦',
+  'Hug deployed — no returns needed ✦',
+  'You are held, always ✦',
+  'A warm squeeze, just for you ✦',
+  'Hug incoming — prepare to be loved ✦',
+];
+
+const TIME_CAPSULES: TimeCapsule[] = [
+  {
+    id: 'tc-birthday',
+    title: 'For Her Birthday',
+    hint: 'Sealed until August 23',
+    message: 'Another year, another reason to celebrate you. I hope this year gives you everything you quietly wished for — and a few things you never dared to ask for.',
+    unlockDate: '08-23',
+  },
+  {
+    id: 'tc-newyear',
+    title: 'For New Year',
+    hint: 'Sealed until January 1',
+    message: 'A new year, the same you — and that is the best news of all. May this one be gentler than the last, and brighter than you imagined.',
+    unlockDate: '01-01',
+  },
+  {
+    id: 'tc-month',
+    title: 'One Month Later',
+    hint: 'Sealed for your first month here',
+    message: 'You have been here thirty days now. I hope you noticed how the universe kept getting a little warmer every time you visited.',
+    unlockDays: 30,
+  },
+  {
+    id: 'tc-halfyear',
+    title: 'Six Months of Stars',
+    hint: 'Sealed for your half-year here',
+    message: 'Half a year of letters, stars and small discoveries. Whatever you were looking for when you first arrived — I hope you found it, and that it was you.',
+    unlockDays: 180,
+  },
+];
+
 const SURPRISES: Surprise[] = [
   { id: 's1', title: 'The Birthday Chapter', description: 'A secret chapter reserved for her day.', body: 'August 23 was never just a date on a calendar. It was the day the universe quietly reorganized itself around one person. Everything before was practice. Everything after is the reward.', requiresStars: 0 },
   { id: 's2', title: 'A Hidden Constellation', description: 'Complete The Heart to reveal its secret.', body: 'You are the reason the sky learned to speak in hearts. Every "I love you" ever whispered under a night sky — all of them were rehearsals for yours.', requiresStars: 9 },
@@ -144,12 +195,34 @@ export class UniverseContentService {
   readonly books = BOOKS;
   readonly surprises = SURPRISES;
   readonly starNotes = STAR_NOTES;
+  readonly openWhen = OPEN_WHEN;
+  readonly hugMessages = HUG_MESSAGES;
+  readonly timeCapsules = TIME_CAPSULES;
 
   letterForToday(): DailyLetter {
     const now = new Date();
     const start = new Date(now.getFullYear(), 0, 0);
     const day = Math.floor((now.getTime() - start.getTime()) / 86400000);
     return this.letters[day % this.letters.length];
+  }
+
+  capsuleUnlocked(c: TimeCapsule, firstVisit: string): boolean {
+    const now = new Date();
+    if (c.unlockDate) {
+      const [m, d] = c.unlockDate.split('-').map(Number);
+      const mmdd = String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+      if (mmdd === c.unlockDate) return true;
+      const target = new Date(now.getFullYear(), m - 1, d);
+      if (now < target) return false;
+      const next = new Date(now.getFullYear() + 1, m - 1, d);
+      return now >= next ? false : true;
+    }
+    if (c.unlockDays) {
+      const first = new Date(firstVisit);
+      if (isNaN(first.getTime())) return true;
+      return now.getTime() - first.getTime() >= c.unlockDays * 86400000;
+    }
+    return true;
   }
 
   flowerUnlocked(f: Flower, progress: { totalVisits: number; visitDates: string[] }): boolean {

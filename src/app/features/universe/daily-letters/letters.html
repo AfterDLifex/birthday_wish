@@ -1,12 +1,12 @@
 <div class="dl-head">
-  <h3>Today's Letter</h3>
-  <p class="dl-sub">One featured letter per day — the same one all day, yesterday's in the archive</p>
+  <h3>The Post Office</h3>
+  <p class="dl-sub">Some words are meant to arrive at just the right time</p>
 </div>
 
 <div class="envelope" [class.open]="opened()" (click)="open()">
   <div class="env-flap"></div>
   <div class="env-body">
-    <div class="env-seal">✦</div>
+    <div class="env-seal">✉</div>
     <div class="env-hint">Someone left a little something for you…</div>
   </div>
   @if (opened()) {
@@ -17,9 +17,50 @@
     </div>
   }
 </div>
+<p class="dl-note">One featured letter per day — yesterday's lives in the archive below.</p>
+
+<div class="hug-stage">
+  <button class="hug-btn glow-btn" type="button" (click)="hug()">🤍 Send a hug</button>
+  <p class="hug-sub">A warm squeeze, folded into pixels — just for her</p>
+</div>
 
 <div class="dl-archive">
-  <h4>Letter Archive</h4>
+  <h4>Open When…</h4>
+  <p class="dl-archive-sub">Seven little letters, sealed until the right moment ✦ tap to open</p>
+  <div class="ow-grid">
+    @for (card of openWhen; track card.title; let i = $index) {
+      <div class="flip-card dl-ow" id="ow{{ i }}" role="button" tabindex="0" [attr.aria-label]="card.title" (click)="toggleWhen(i)" (keydown.enter)="toggleWhen(i)")>
+        <div class="flip-inner" [class.flipped]="flipped()[i]">
+          <div class="flip-face flip-front">
+            <span class="num">Letter {{ i + 1 }}</span>
+            <span class="big">❥</span>
+            <span class="hint">Tap to open</span>
+          </div>
+          <div class="flip-face flip-back ow-back">
+            <div class="ow-title">{{ card.title }}</div>
+            <div class="ow-text">{{ card.text }}</div>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+
+  <h4>Time Capsules</h4>
+  <p class="dl-archive-sub">Letters written for future days — they open themselves when the time comes</p>
+  <div class="tc-grid">
+    @for (c of capsules; track c.id) {
+      <button class="tc-card" [class.open]="openCapsule() === c.id" [class.locked]="!capsuleUnlocked(c)" type="button" (click)="toggleCapsule(c)">
+        <span class="tc-icon">{{ capsuleUnlocked(c) ? '✦' : '🔒' }}</span>
+        <span class="tc-title">{{ c.title }}</span>
+        <span class="tc-hint">{{ capsuleUnlocked(c) ? 'Tap to read' : c.hint }}</span>
+        @if (openCapsule() === c.id) {
+          <span class="tc-msg">{{ c.message }}</span>
+        }
+      </button>
+    }
+  </div>
+
+  <h4>The Letter Collection</h4>
   @for (l of archive; track l.id) {
     <div class="dl-item" [class.read]="readLetters().readLetters.includes(l.id)">
       <button class="dl-item-btn" type="button" (click)="openArchive(l)">
