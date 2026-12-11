@@ -1,40 +1,65 @@
-<div class="wh-hub">
-<div class="wh-scene" aria-hidden="true">
-  <div class="wh-orb wh-orb-1"></div>
-  <div class="wh-orb wh-orb-2"></div>
-  <div class="wh-orb wh-orb-3"></div>
-  <div class="wh-ring wh-ring-1"></div>
-  <div class="wh-ring wh-ring-2"></div>
-</div>
+<div class="wh-hub" (pointermove)="onMove($event)" (pointerleave)="onLeave()">
+  <div class="wh-spotlight" aria-hidden="true"></div>
+  <div class="wh-scene" aria-hidden="true">
+    <div class="wh-orb wh-orb-1"></div>
+    <div class="wh-orb wh-orb-2"></div>
+    <div class="wh-orb wh-orb-3"></div>
+    <div class="wh-ring wh-ring-1"></div>
+    <div class="wh-ring wh-ring-2"></div>
+  </div>
 
-<div class="wh-hero">
-  <div class="wh-eyebrow">✦ THE LITTLE UNIVERSE ✦</div>
-  <h2 class="wh-title">Choose your world</h2>
-  <p class="wh-sub">Every destination is a place, not a page.<br/>Drift in slowly — nothing here is in a hurry.</p>
-</div>
+  <section class="wh-hero">
+    <div class="wh-eyebrow reveal in">✦ THE LITTLE UNIVERSE ✦</div>
+    <h2 class="wh-title reveal in" style="--d:.08s">Choose your world</h2>
+    <p class="wh-sub reveal in" style="--d:.16s">Every destination is a place, not a page.<br/>Drift in slowly — nothing here is in a hurry.</p>
+    <div class="wh-hero-actions reveal in" style="--d:.26s">
+      <button class="wh-surprise" type="button" (click)="surprise()">✦ Surprise me</button>
+      <a class="wh-cue" href="#wh-featured">scroll to explore <span class="wh-cue-star">✦</span></a>
+    </div>
+  </section>
 
-<div class="wh-stage" (pointermove)="onMove($event)" (pointerleave)="onLeave()">
-  <button class="world-card wc-featured" type="button" (click)="go('universe')">
-    <span class="wc-glare"></span>
-    <span class="wc-icon"><svg class="icon"><use href="#i-star"/></svg></span>
-    <span class="wc-title">The Little Universe</span>
-    <span class="wc-desc">Six destinations among the stars — daily letters, a memory museum, a dream garden, a midnight library, an observatory and a surprise portal.</span>
-    <span class="wc-cta">Enter the universe →</span>
-  </button>
+  <section class="wh-featured reveal" id="wh-featured">
+    <div class="wh-featured-copy">
+      <div class="wh-featured-kicker">THE MAIN WORLD</div>
+      <h3 class="wh-featured-title">The Little Universe</h3>
+      <p class="wh-featured-desc">Six destinations among the stars — daily letters, a memory museum, a dream garden, a midnight library, an observatory and a surprise portal. It remembers her, and it grows.</p>
+      <div class="wh-stats">
+        <span class="wh-stat"><b>{{ uniStats().stars }}</b> stars found</span>
+        <span class="wh-stat"><b>{{ uniStats().letters }}</b> letters read</span>
+        <span class="wh-stat"><b>{{ uniStats().flowers }}</b> flowers bloomed</span>
+      </div>
+      <button class="wh-enter" type="button" (click)="go('universe')">Enter the universe →</button>
+    </div>
+    <div class="wh-featured-scene" aria-hidden="true">
+      <div class="ufs-ring"></div>
+      <div class="ufs-ring ufs-ring-2"></div>
+      <div class="ufs-planet"></div>
+      <span class="ufs-tw ufs-t1"></span><span class="ufs-tw ufs-t2"></span><span class="ufs-tw ufs-t3"></span>
+      <span class="ufs-tw ufs-t4"></span><span class="ufs-tw ufs-t5"></span><span class="ufs-tw ufs-t6"></span>
+    </div>
+  </section>
 
-  <div class="wh-chapters-label">— The Beginning · the original birthday world —</div>
+  <div class="wh-label reveal">— The Beginning · the original birthday world —</div>
 
-  <div class="wh-chapters">
+  <div class="wh-worlds">
     @for (c of chapters; track c.id; let i = $index) {
-      <button class="world-card" type="button" [style.--fd]="(i * 0.35) + 's'" (click)="go(c.id)">
+      <button class="world-card" type="button" [class.reveal]="true" [style.--d]="(i * 0.07) + 's'" [style.--accent]="c.accent" (click)="go(c.id)">
         <span class="wc-glare"></span>
-        <span class="wc-icon"><svg class="icon"><use [attr.href]="'#' + c.icon"/></svg></span>
+        <span class="wc-scene wc-scene-{{ c.scene }}">
+          <svg class="icon wc-scene-icon"><use [attr.href]="'#' + c.icon"/></svg>
+          <span class="wc-mote wc-m1">✦</span>
+          <span class="wc-mote wc-m2">{{ c.scene === 'jar' || c.scene === 'cake' ? '♥' : '✧' }}</span>
+          <span class="wc-mote wc-m3">❀</span>
+          <span class="wc-twinkle wc-t1"></span>
+          <span class="wc-twinkle wc-t2"></span>
+          <span class="wc-twinkle wc-t3"></span>
+        </span>
         <span class="wc-title">{{ c.title }}</span>
         <span class="wc-desc">{{ c.desc }}</span>
+        <span class="wc-foot"><span class="wc-meta">{{ c.meta }}</span><span class="wc-visit">Visit →</span></span>
       </button>
     }
   </div>
-</div>
 
-<p class="wh-foot">Made with starlight ✦ for Rishika — every world remembers her.</p>
+  <p class="wh-foot reveal">Made with starlight ✦ for Rishika — every world remembers her.</p>
 </div>
