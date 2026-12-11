@@ -1,5 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import { UniverseProgress } from '../universe.models';
+import { GardenWish, SkyWish, UniverseProgress } from '../universe.models';
 
 const STORAGE_KEY = 'rishika_universe_v1';
 
@@ -14,6 +14,8 @@ function emptyProgress(): UniverseProgress {
     collectedFlowers: [],
     viewedSurprises: [],
     openedMemories: [],
+    skyWishes: [],
+    gardenWishes: [],
   };
 }
 
@@ -89,6 +91,20 @@ export class UniverseStorageService {
     const p = this.progress();
     if (p.openedMemories.includes(id)) return;
     this.progress.set({ ...p, openedMemories: [...p.openedMemories, id] });
+    this.save();
+  }
+
+  addSkyWish(text: string): void {
+    const p = this.progress();
+    const wish: SkyWish = { id: 'sw' + Date.now(), text: text.trim(), date: new Date().toISOString().slice(0, 10) };
+    this.progress.set({ ...p, skyWishes: [...p.skyWishes, wish] });
+    this.save();
+  }
+
+  addGardenWish(text: string): void {
+    const p = this.progress();
+    const wish: GardenWish = { id: 'gw' + Date.now(), text: text.trim(), date: new Date().toISOString().slice(0, 10) };
+    this.progress.set({ ...p, gardenWishes: [...p.gardenWishes, wish] });
     this.save();
   }
 

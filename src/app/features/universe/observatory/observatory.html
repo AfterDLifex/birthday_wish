@@ -31,6 +31,37 @@
   }
 </div>
 
+<div class="obs-extras">
+  <div class="uni-card obs-planet">
+    <span class="obs-extra-kicker">PLANET OF THE DAY</span>
+    <span class="obs-planet-name">{{ planet.symbol }} {{ planet.name }}</span>
+    <span class="obs-planet-msg">{{ planet.message }}</span>
+  </div>
+
+  <div class="uni-card obs-bottle">
+    <span class="obs-extra-kicker">A MESSAGE IN A BOTTLE</span>
+    <span class="obs-bottle-icon">🍾</span>
+    <span class="obs-bottle-msg">{{ bottleNote() || 'Something drifted all this way for you…' }}</span>
+    <button class="btn-mini" type="button" (click)="castBottle()">Cast another bottle</button>
+  </div>
+</div>
+
+<div class="obs-wishes">
+  <h4 class="obs-wishes-title">Write a wish to the sky</h4>
+  <p class="obs-wishes-sub">Each wish becomes a small star, kept safe in your sky.</p>
+  <div class="wish-input-row">
+    <input class="wish-input" type="text" maxlength="140" placeholder="Wish upon a star…" [value]="wishText()" (input)="wishText.set($any($event.target).value)" (keydown.enter)="sendWish()" />
+    <button class="glow-btn" type="button" (click)="sendWish()">Send to the sky</button>
+  </div>
+  @if (progress().skyWishes.length) {
+    <div class="obs-wish-list">
+      @for (w of progress().skyWishes; track w.id) {
+        <span class="obs-wish-chip">✦ {{ w.text }}<em>{{ w.date }}</em></span>
+      }
+    </div>
+  }
+</div>
+
 @if (selected(); as s) {
   <div class="uni-modal" (click)="selected.set(null)">
     <div class="uni-modal-card" (click)="$event.stopPropagation()">

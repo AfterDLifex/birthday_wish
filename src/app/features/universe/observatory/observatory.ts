@@ -1,10 +1,11 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { UniverseContentService } from '../services/universe-content.service';
 import { UniverseStorageService } from '../services/universe-storage.service';
 import { AudioService } from '../../../core/services/audio.service';
 import { FxService } from '../../../core/services/fx.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { StarDiscovery } from '../universe.models';
+import { randInt } from '../../../core/helpers';
 
 @Component({
   selector: 'app-observatory',
@@ -21,6 +22,9 @@ export class ObservatoryComponent {
   protected readonly constellations = this.content.constellations;
   protected readonly selected = signal<StarDiscovery | null>(null);
   protected readonly progress = this.storage.progress;
+  protected readonly planet = this.content.planetOfDay();
+  protected readonly bottleNote = signal<string | null>(null);
+  protected readonly wishText = signal('');
 
   protected constellationDone(id: string): boolean {
     const ids = this.content.stars.filter((s) => s.constellationId === id).map((s) => s.id);
@@ -73,5 +77,27 @@ export class ObservatoryComponent {
 
   constellationStars(cid: string) {
     return this.content.stars.filter((s) => s.constellationId === cid);
+  }
+
+  castBottle(): void {
+    this.audio.chime();
+    let note = this.content.bottleNotes[randInt(0, this.content.bottleNotes.length - 1)];
+    if (note === this.bottleNote()) {
+      note = this.content.bottleNotes[(this.content.bottleNotes.indexOf(note) + 1) % this.content.bottleNotes.length];
+    }
+    this.bottleNote.set(note);
+  }
+
+  sendWish(): void {
+    const text = this.wishText().trim();
+    if (!text) {
+      this.toast.show('Write your wish first ✦');
+      return;
+    }
+    this.storage.addSkyWish(text);
+    this.wishText.set('');
+    this.audio.chime();
+    this.fx.burst(window.innerWidth / 2, window.innerHeight * 0.4, 40);
+    this.toast.show('Your wish is now a star ✦');
   }
 }

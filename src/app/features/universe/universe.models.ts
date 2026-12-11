@@ -8,6 +8,20 @@ export interface UniverseProgress {
   collectedFlowers: string[];
   viewedSurprises: string[];
   openedMemories: string[];
+  skyWishes: SkyWish[];
+  gardenWishes: GardenWish[];
+}
+
+export interface SkyWish {
+  id: string;
+  text: string;
+  date: string;
+}
+
+export interface GardenWish {
+  id: string;
+  text: string;
+  date: string;
 }
 
 export interface Constellation {
@@ -83,4 +97,11 @@ export interface TimeCapsule {
   message: string;
   unlockDate?: string;
   unlockDays?: number;
+}
+
+export interface Planet {
+  id: string;
+  name: string;
+  symbol: string;
+  message: string;
 }

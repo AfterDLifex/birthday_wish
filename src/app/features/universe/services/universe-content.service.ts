@@ -6,6 +6,7 @@ import {
   Flower,
   Memory,
   OpenWhenLetter,
+  Planet,
   StarDiscovery,
   Surprise,
   TimeCapsule,
@@ -171,6 +172,33 @@ const TIME_CAPSULES: TimeCapsule[] = [
   },
 ];
 
+const PLANETS: Planet[] = [
+  { id: 'mercury', name: 'Mercury', symbol: '☿', message: 'The closest planet to the sun is still just visiting. You, on the other hand, are staying.' },
+  { id: 'venus', name: 'Venus', symbol: '♀', message: 'Venus glows softest just before dawn — like you, it saves its brightest for the quiet hours.' },
+  { id: 'earth', name: 'Earth', symbol: '⊕', message: 'The only known world with a you in it. The universe keeps receipts.' },
+  { id: 'mars', name: 'Mars', symbol: '♂', message: 'Mars is all rust and stubbornness — it keeps going anyway. So do you.' },
+  { id: 'jupiter', name: 'Jupiter', symbol: '♃', message: 'The giant that protects the inner worlds like a worried older sibling. That is basically your whole deal.' },
+  { id: 'saturn', name: 'Saturn', symbol: '♄', message: 'Even the most elegant planet wears its rings like jewellery. Adorn yourself daily.' },
+  { id: 'neptune', name: 'Neptune', symbol: '♆', message: 'The farthest blue dream. Some people spend lifetimes reaching for what you find easy: being kind.' },
+];
+
+const BOTTLE_NOTES = [
+  'A message washed up on the shore of your day: you are someone\'s whole reason for smiling.',
+  'The ocean left this for you — proof that beauty keeps drifting toward the right person.',
+  'Found floating, still warm: a reminder that you were loved before you knew how to ask.',
+  'This bottle crossed an entire sky to reach you. Your kindness travels further than you think.',
+  'Someone tied this note to a wish and let it go. It found you anyway. Wishing works both ways.',
+  'The sea whispered this one: rest is not a reward, it is a right.',
+  'Bottled on a random Tuesday, opened on a perfect day. That is the whole point.',
+  'This message survived storms to reach you. So will whatever you are carrying right now.',
+  'A little voice in a bottle says: the version of you that worries is also the one that loves best.',
+  'It drifted through dark water for days just to say this: you are never behind. You are exactly on time.',
+  'The tide brought this one in at dawn. Consider it a sunrise, delivered personally.',
+  'Someone somewhere is telling stories about how kind you are. This is the proof they exist.',
+  'This note asked the waves for directions to your heart and arrived first. It was in a hurry to say: I love you.',
+  'Found inside a bottle shaped like a tiny moon: you are the reason small things feel enormous.',
+];
+
 const SURPRISES: Surprise[] = [
   { id: 's1', title: 'The Birthday Chapter', description: 'A secret chapter reserved for her day.', body: 'August 23 was never just a date on a calendar. It was the day the universe quietly reorganized itself around one person. Everything before was practice. Everything after is the reward.', requiresStars: 0 },
   { id: 's2', title: 'A Hidden Constellation', description: 'Complete The Heart to reveal its secret.', body: 'You are the reason the sky learned to speak in hearts. Every "I love you" ever whispered under a night sky — all of them were rehearsals for yours.', requiresStars: 9 },
@@ -198,6 +226,15 @@ export class UniverseContentService {
   readonly openWhen = OPEN_WHEN;
   readonly hugMessages = HUG_MESSAGES;
   readonly timeCapsules = TIME_CAPSULES;
+  readonly planets = PLANETS;
+  readonly bottleNotes = BOTTLE_NOTES;
+
+  planetOfDay(): Planet {
+    const now = new Date();
+    const start = new Date(now.getFullYear(), 0, 0);
+    const day = Math.floor((now.getTime() - start.getTime()) / 86400000);
+    return this.planets[day % this.planets.length];
+  }
 
   letterForToday(): DailyLetter {
     const now = new Date();

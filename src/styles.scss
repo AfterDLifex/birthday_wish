@@ -574,3 +574,17 @@ img,svg{display:block;max-width:100%;}
 .tc-title{font-family:var(--f-serif);font-style:italic;color:var(--gold-soft);font-size:.95rem;}
 .tc-hint{font-size:10.5px;color:var(--muted);font-family:var(--f-josefin);letter-spacing:.12em;text-transform:uppercase;}
 .tc-msg{font-family:var(--f-garamond);font-style:italic;font-size:.92rem;line-height:1.7;color:var(--gold-soft);margin-top:6px;white-space:pre-line;}
+
+/* ============ OBSERVATORY EXTRAS ============ */
+.obs-extras{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:18px;}
+.obs-planet,.obs-bottle{min-height:0;padding:18px;text-align:left;align-items:flex-start;gap:6px;}
+.obs-extra-kicker{font-family:var(--f-josefin);font-size:9px;letter-spacing:.3em;text-transform:uppercase;color:var(--accent-soft);}
+.obs-planet-name{font-family:var(--f-serif);font-style:italic;font-size:1.2rem;color:var(--gold-soft);}
+.obs-planet-msg,.obs-bottle-msg{font-family:var(--f-garamond);font-style:italic;font-size:.95rem;line-height:1.7;color:var(--text-mid);}
+.obs-bottle-icon{font-size:26px;}
+.obs-wishes{max-width:640px;margin:0 auto;text-align:center;}
+.obs-wishes-title{font-family:var(--f-serif);font-style:italic;font-size:1.15rem;color:var(--gold-soft);margin-bottom:4px;}
+.obs-wishes-sub{font-family:var(--f-garamond);font-style:italic;color:var(--muted);font-size:.92rem;margin-bottom:14px;}
+.obs-wish-list{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px;}
+.obs-wish-chip{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:100px;border:1px solid var(--gold-dim);background:rgba(212,168,83,.07);color:var(--gold-soft);font-family:var(--f-garamond);font-style:italic;font-size:.9rem;}
+.obs-wish-chip em{font-style:normal;font-family:var(--f-josefin);font-size:9px;letter-spacing:.15em;color:var(--muted);text-transform:uppercase;}
