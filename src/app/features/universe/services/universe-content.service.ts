@@ -10,6 +10,7 @@ import {
   StarDiscovery,
   Surprise,
   TimeCapsule,
+  TimelineEntry,
 } from '../universe.models';
 
 const LETTERS: DailyLetter[] = [
@@ -199,6 +200,16 @@ const BOTTLE_NOTES = [
   'Found inside a bottle shaped like a tiny moon: you are the reason small things feel enormous.',
 ];
 
+const TIMELINE: TimelineEntry[] = [
+  { date: 'The Beginning', title: 'A message, unanswered', text: 'It started the way most beautiful things do — quietly. A message sent, a reply waited for, a silence that somehow felt like promise.' },
+  { date: 'The First Weeks', title: 'Learning the rhythm', text: 'We learned how the other talked — the pauses, the jokes, the way a conversation could stretch into hours without effort.' },
+  { date: 'The Long Nights', title: '3 a.m. confessions', text: 'Half-finished sentences. Secrets traded like currency. The world asleep, and us awake, and it feeling like the two of us against the whole dark.' },
+  { date: 'The Slow Unfolding', title: 'Ordinary became golden', text: 'No grand gesture — just Tuesdays that felt like they were written for us. That was the grand gesture.' },
+  { date: 'The Turning Point', title: 'The moment I knew', text: 'You were describing something completely ordinary and I realized I would listen to you describe anything, forever.' },
+  { date: 'The Dreams', title: 'Two sunflowers', text: 'In dreams we became sunflowers turning toward the same dawn. Even our subconscious agrees on each other.' },
+  { date: 'Today', title: 'Still unfolding', text: 'Every visit adds another wing to this museum. The collection is never finished — and neither are we.' },
+];
+
 const SURPRISES: Surprise[] = [
   { id: 's1', title: 'The Birthday Chapter', description: 'A secret chapter reserved for her day.', body: 'August 23 was never just a date on a calendar. It was the day the universe quietly reorganized itself around one person. Everything before was practice. Everything after is the reward.', requiresStars: 0 },
   { id: 's2', title: 'A Hidden Constellation', description: 'Complete The Heart to reveal its secret.', body: 'You are the reason the sky learned to speak in hearts. Every "I love you" ever whispered under a night sky — all of them were rehearsals for yours.', requiresStars: 9 },
@@ -228,6 +239,13 @@ export class UniverseContentService {
   readonly timeCapsules = TIME_CAPSULES;
   readonly planets = PLANETS;
   readonly bottleNotes = BOTTLE_NOTES;
+  readonly timeline = TIMELINE;
+
+  memoryOfMonth(): Memory {
+    const month = new Date().getMonth();
+    const pool = this.memories.filter((m) => m.featured);
+    return pool[month % pool.length];
+  }
 
   planetOfDay(): Planet {
     const now = new Date();

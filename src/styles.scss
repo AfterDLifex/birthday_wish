@@ -588,3 +588,10 @@ img,svg{display:block;max-width:100%;}
 .obs-wish-list{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px;}
 .obs-wish-chip{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:100px;border:1px solid var(--gold-dim);background:rgba(212,168,83,.07);color:var(--gold-soft);font-family:var(--f-garamond);font-style:italic;font-size:.9rem;}
 .obs-wish-chip em{font-style:normal;font-family:var(--f-josefin);font-size:9px;letter-spacing:.15em;color:var(--muted);text-transform:uppercase;}
+
+/* ============ MEMORY MUSEUM ============ */
+.mu-featured{width:100%;max-width:560px;margin:0 auto 18px;min-height:0;padding:20px;text-align:left;align-items:flex-start;border-color:var(--gold-dim);background:linear-gradient(160deg,rgba(212,168,83,.08),rgba(17,19,41,.75));}
+.mu-random{border-color:var(--accent);color:var(--accent-soft);}
+.mu-timeline{max-width:720px;margin:clamp(24px,4vw,40px) auto 0;}
+.mu-timeline-title{font-family:var(--f-serif);font-style:italic;font-size:1.3rem;color:var(--gold-soft);text-align:center;margin-bottom:8px;}
+.mu-tl{margin-top:20px;}

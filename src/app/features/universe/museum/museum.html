@@ -1,10 +1,18 @@
-<div class="mu-head"><h3>The Memory Museum</h3><p class="mu-sub">Five rooms of moments worth keeping</p></div>
+<div class="mu-head"><h3>The Memory Museum</h3><p class="mu-sub">Little moments. Infinite meaning.</p></div>
+
+<button class="uni-card mu-featured" type="button" (click)="select(featured)">
+  <span class="uni-card-badge">Memory of the month</span>
+  <span class="mu-card-title">★ {{ featured.title }}</span>
+  <span class="mu-card-desc">{{ featured.date || 'A kept moment' }}</span>
+</button>
+
 <div class="mu-rooms">
   @for (r of rooms; track r.id) {
     <button class="mu-room" [class.active]="selectedRoom() === r.id" type="button" (click)="selectedRoom.set(r.id)">
       <span class="mu-room-icon">{{ r.icon }}</span><span>{{ r.name }}</span>
     </button>
   }
+  <button class="mu-room mu-random" type="button" (click)="randomMemory()">🎲 Random memory</button>
 </div>
 <div class="mu-grid">
   @for (m of roomMemories(selectedRoom()); track m.id) {
@@ -14,6 +22,20 @@
     </button>
   }
 </div>
+
+<div class="mu-timeline">
+  <h4 class="mu-timeline-title">The Timeline</h4>
+  <div class="connection-timeline mu-tl">
+    @for (t of timeline; track t.title) {
+      <div class="ct-item">
+        <div class="ct-date">{{ t.date }}</div>
+        <h4>{{ t.title }}</h4>
+        <p>{{ t.text }}</p>
+      </div>
+    }
+  </div>
+</div>
+
 @if (opened(); as m) {
   <div class="uni-modal" (click)="opened.set(null)">
     <div class="uni-modal-card mu-detail" (click)="$event.stopPropagation()">

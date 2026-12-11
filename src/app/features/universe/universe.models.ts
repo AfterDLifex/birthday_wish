@@ -105,3 +105,9 @@ export interface Planet {
   symbol: string;
   message: string;
 }
+
+export interface TimelineEntry {
+  date: string;
+  title: string;
+  text: string;
+}
