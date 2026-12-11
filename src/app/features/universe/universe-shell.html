@@ -7,16 +7,12 @@
 <nav class="uni-nav">
   @for (n of nav; track n.id) {
     <button class="uni-dest" type="button" (click)="go(n.id)">
+      @if (badgeFor(n.id); as b) { <span class="uni-dest-badge">{{ b }}</span> }
       <span class="uni-dest-icon">{{ n.icon }}</span>
       <span class="uni-dest-name">{{ n.label }}</span>
       <span class="uni-dest-desc">{{ n.desc }}</span>
     </button>
   }
-  <button class="uni-dest" type="button" (click)="go('home')">
-    <span class="uni-dest-icon">⌂</span>
-    <span class="uni-dest-name">Home</span>
-    <span class="uni-dest-desc">Back to the universe</span>
-  </button>
 </nav>
 
 <div class="uni-back">
@@ -35,3 +31,12 @@
     @if (view() === 'portal') { <app-portal></app-portal> }
   </div>
 }
+
+<div class="uni-beginning">
+  <h4 class="uni-beginning-title">The Beginning ✦ the original birthday world</h4>
+  <div class="uni-beginning-row">
+    @for (b of beginning; track b.id) {
+      <button class="uni-beginning-btn" type="button" (click)="openTab(b.id)">{{ b.label }}</button>
+    }
+  </div>
+</div>

@@ -87,7 +87,7 @@ export class App implements AfterViewInit, OnDestroy {
     this.updProgress();
   };
 
-  setTab(tab: string, btn: HTMLElement): void {
+  setTab(tab: string, btn?: HTMLElement): void {
     this.audio.click();
     this.activeTab.set(tab);
     if (tab === 'games') {
@@ -96,7 +96,7 @@ export class App implements AfterViewInit, OnDestroy {
     }
     if (tab === 'wishes') setTimeout(() => this.drawCanvas.fit(), 60);
     if (tab === 'vow') setTimeout(() => this.story()?.animateLove(), 200);
-    btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    btn?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
   }
 
   onIntroOpened(): void {

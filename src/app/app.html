@@ -47,7 +47,7 @@
     </section>
 
     <section id="universe" class="tab-pane" [class.show]="activeTab() === 'universe'">
-      <app-universe-shell></app-universe-shell>
+      <app-universe-shell (goTab)="setTab($event)"></app-universe-shell>
     </section>
 
     <section id="vow" class="tab-pane" [class.show]="activeTab() === 'vow'">
