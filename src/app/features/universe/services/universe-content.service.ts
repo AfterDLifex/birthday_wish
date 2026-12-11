@@ -101,6 +101,25 @@ const BOOKS: Book[] = [
   { id: 'b8', shelf: 'Little Stories', title: 'The Star Who Waited', excerpt: 'A very small story…', body: 'Once there was a star who spent a thousand years looking for someone.\n\nEvery night it burned a little brighter,\ntrying to be noticed.\n\nOne evening, a girl looked up —\njust for a second, just by accident —\nand the star forgot what it was looking for.\n\nIt was already found.' },
 ];
 
+const STAR_NOTES = [
+  'You are someone\'s favourite notification.',
+  'Your laugh is my favourite sound in any universe.',
+  'You make ordinary days feel like small celebrations.',
+  'I would choose you in every lifetime, again and again.',
+  'You are the calm inside my chaos.',
+  'Thank you for being the soft place I land.',
+  'You are proof that magic is real and walks around in human form.',
+  'I love you in the language of stars.',
+  'You are the reason ordinary Tuesdays feel like adventures.',
+  'If hugs were constellations, you would be the brightest one.',
+  'I keep your laugh saved in the folder marked "forever".',
+  'You are my favourite plot twist and my favourite ending.',
+  'Every version of forever I imagine has you in it.',
+  'You make being known feel like being found.',
+  'The universe saved a little magic for you today. It is this note.',
+  'You do not have to discover everything today. This little universe will be here whenever you need it.',
+];
+
 const SURPRISES: Surprise[] = [
   { id: 's1', title: 'The Birthday Chapter', description: 'A secret chapter reserved for her day.', body: 'August 23 was never just a date on a calendar. It was the day the universe quietly reorganized itself around one person. Everything before was practice. Everything after is the reward.', requiresStars: 0 },
   { id: 's2', title: 'A Hidden Constellation', description: 'Complete The Heart to reveal its secret.', body: 'You are the reason the sky learned to speak in hearts. Every "I love you" ever whispered under a night sky — all of them were rehearsals for yours.', requiresStars: 9 },
@@ -124,6 +143,7 @@ export class UniverseContentService {
   readonly flowers = FLOWERS;
   readonly books = BOOKS;
   readonly surprises = SURPRISES;
+  readonly starNotes = STAR_NOTES;
 
   letterForToday(): DailyLetter {
     const now = new Date();

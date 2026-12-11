@@ -1,40 +1,79 @@
-<div class="uni-welcome">
-  <h3>{{ p().totalVisits > 1 ? 'Welcome back, stargazer.' : 'A new chapter awaits.' }}</h3>
-  <p>The universe has kept a little something for you.</p>
+<div class="uh-hero">
+  <div class="uh-eyebrow">YOUR PERSONAL UNIVERSE</div>
+  <h3 class="uh-hello">{{ greeting.sub }}</h3>
+  <p class="uh-line">{{ greeting.hello }}</p>
+  <p class="uh-hint">{{ p().totalVisits > 1 ? 'Welcome back, stargazer.' : 'A new chapter awaits.' }}</p>
 </div>
 
+<button class="uni-card uh-discovery" type="button" (click)="go('letters')">
+  <span class="uni-card-badge" [class.new]="letterIsNew">{{ letterIsNew ? 'New today' : 'Read' }}</span>
+  <span class="uh-discovery-kicker">TODAY'S DISCOVERY ✦ A LITTLE LETTER</span>
+  <span class="uni-card-title">{{ letter.title }}</span>
+  <span class="uni-card-desc">{{ letter.message.split('\n')[0] }}</span>
+  <span class="uh-discovery-cta">Open the letter →</span>
+</button>
+
+<div class="uh-stats">
+  @for (s of stats(); track s.label) {
+    <div class="uh-stat">
+      <span class="uh-stat-icon">{{ s.icon }}</span>
+      <span class="uh-stat-num">{{ s.value }}</span>
+      <span class="uh-stat-label">{{ s.label }}</span>
+    </div>
+  }
+</div>
+<p class="uh-growth">Your universe is growing — {{ totalDiscoveries() }} little discoveries collected so far.</p>
+
 <div class="uni-cards">
-  <button class="uni-card" type="button" (click)="go('letters')">
-    <span class="uni-card-badge" [class.new]="letterIsNew">{{ letterIsNew ? 'New' : 'Read' }}</span>
-    <span class="uni-card-icon">✉</span>
-    <span class="uni-card-title">Today's Letter</span>
-    <span class="uni-card-desc">{{ letter.title }}</span>
-  </button>
   <button class="uni-card" type="button" (click)="go('observatory')">
     <span class="uni-card-badge">{{ starsFound }}/{{ totalStars }}</span>
     <span class="uni-card-icon">✦</span>
     <span class="uni-card-title">The Observatory</span>
     <span class="uni-card-desc">{{ totalStars - starsFound }} stars still waiting</span>
   </button>
-  <button class="uni-card" type="button" (click)="go('garden')">
-    <span class="uni-card-icon">❀</span>
-    <span class="uni-card-title">Your Garden</span>
-    <span class="uni-card-desc">Your flowers are growing</span>
-  </button>
   <button class="uni-card" type="button" (click)="go('museum')">
+    <span class="uni-card-badge">{{ p().openedMemories.length }}</span>
     <span class="uni-card-icon">▣</span>
     <span class="uni-card-title">Memory Museum</span>
-    <span class="uni-card-desc">Moments to revisit</span>
+    <span class="uni-card-desc">Little moments. Infinite meaning.</span>
+  </button>
+  <button class="uni-card" type="button" (click)="go('garden')">
+    <span class="uni-card-badge">{{ p().collectedFlowers.length }}/{{ flowerTotal }}</span>
+    <span class="uni-card-icon">❀</span>
+    <span class="uni-card-title">Dream Garden</span>
+    <span class="uni-card-desc">A garden that grows with you</span>
   </button>
   <button class="uni-card" type="button" (click)="go('library')">
     <span class="uni-card-icon">❧</span>
     <span class="uni-card-title">Midnight Library</span>
-    <span class="uni-card-desc">Quiet shelves of words</span>
+    <span class="uni-card-desc">Poems, stories and little secrets</span>
   </button>
   <button class="uni-card" type="button" (click)="go('portal')">
+    <span class="uni-card-badge">{{ p().viewedSurprises.length }}</span>
     <span class="uni-card-icon">☄</span>
     <span class="uni-card-title">Surprise Portal</span>
-    <span class="uni-card-desc">Something unexpected</span>
+    <span class="uni-card-desc">Not everything needs an explanation</span>
   </button>
 </div>
-<p class="uni-foot">There is no hurry. Explore at your own pace.</p>
+
+@if (recent().length) {
+  <div class="uh-recent">
+    <h4 class="uh-recent-title">Recently discovered</h4>
+    <div class="uh-recent-row">
+      @for (r of recent(); track r.label) {
+        <button class="uh-recent-item" type="button" (click)="go(r.view)">
+          <span class="uh-recent-icon">{{ r.icon }}</span>
+          <span class="uh-recent-label">{{ r.label }}</span>
+        </button>
+      }
+    </div>
+  </div>
+}
+
+<div class="note-card uh-note">
+  <h3>✦ A Note From the Stars ✦</h3>
+  <p class="note-text">{{ note() }}</p>
+  <button class="btn-mini" type="button" (click)="anotherNote()">Another note</button>
+</div>
+
+<p class="uni-foot">You don't have to discover everything today. This little universe will be here whenever you need it.</p>
