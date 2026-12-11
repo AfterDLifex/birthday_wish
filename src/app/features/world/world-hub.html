@@ -1,4 +1,4 @@
-<div class="wh-hub" (pointermove)="onMove($event)" (pointerleave)="onLeave()">
+<div class="wh-hub" (pointermove)="onMove($event)" (pointerleave)="onLeave()" (click)="sparkle($event)">
   <div class="wh-spotlight" aria-hidden="true"></div>
   <div class="wh-scene" aria-hidden="true">
     <div class="wh-orb wh-orb-1"></div>
@@ -43,8 +43,9 @@
 
   <div class="wh-worlds">
     @for (c of chapters; track c.id; let i = $index) {
-      <button class="world-card" type="button" [class.reveal]="true" [style.--d]="(i * 0.07) + 's'" [style.--accent]="c.accent" (click)="go(c.id)">
+      <button class="world-card" type="button" [class.reveal]="true" [class.seen]="seen(c.id)" [style.--d]="(i * 0.07) + 's'" [style.--accent]="c.accent" (click)="go(c.id)">
         <span class="wc-glare"></span>
+        @if (seen(c.id)) { <span class="wc-seen" title="Visited">✓</span> }
         <span class="wc-scene wc-scene-{{ c.scene }}">
           <svg class="icon wc-scene-icon"><use [attr.href]="'#' + c.icon"/></svg>
           <span class="wc-mote wc-m1">✦</span>

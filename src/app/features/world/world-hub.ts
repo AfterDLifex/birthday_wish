@@ -2,7 +2,10 @@ import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, computed, inje
 import { AudioService } from '../../core/services/audio.service';
 import { UniverseStorageService } from '../universe/services/universe-storage.service';
 import { UniverseContentService } from '../universe/services/universe-content.service';
+import { FxService } from '../../core/services/fx.service';
 import { randInt } from '../../core/helpers';
+
+const SEEN_KEY = 'rishika_worlds_seen';
 
 interface World {
   id: string;
@@ -31,6 +34,7 @@ const CHAPTERS: World[] = [
 })
 export class WorldHubComponent implements OnInit, AfterViewInit {
   private audio = inject(AudioService);
+  private fx = inject(FxService);
   private storage = inject(UniverseStorageService);
   private content = inject(UniverseContentService);
   private host = inject(ElementRef<HTMLElement>);
@@ -49,10 +53,26 @@ export class WorldHubComponent implements OnInit, AfterViewInit {
   private tiltEl: HTMLElement | null = null;
   private reduceMotion = false;
   private observer: IntersectionObserver | null = null;
+  private onScroll = () => {
+    this.host.nativeElement.style.setProperty('--par', Math.min(window.scrollY, 900) + 'px');
+  };
 
   go(id: string): void {
     this.audio.click();
     this.visit.emit(id);
+  }
+
+  seen(id: string): boolean {
+    try {
+      return (JSON.parse(localStorage.getItem(SEEN_KEY) || '[]') as string[]).includes(id);
+    } catch {
+      return false;
+    }
+  }
+
+  sparkle(e: MouseEvent): void {
+    if ((e.target as HTMLElement).closest('button, a')) return;
+    this.fx.burst(e.clientX, e.clientY, 7);
   }
 
   surprise(): void {
@@ -116,9 +136,12 @@ export class WorldHubComponent implements OnInit, AfterViewInit {
       { threshold: 0.18 },
     );
     els.forEach((el) => this.observer!.observe(el));
+    window.addEventListener('scroll', this.onScroll, { passive: true });
+    this.onScroll();
   }
 
   ngOnDestroy(): void {
     this.observer?.disconnect();
+    window.removeEventListener('scroll', this.onScroll);
   }
 }

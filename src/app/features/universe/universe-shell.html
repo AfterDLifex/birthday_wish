@@ -5,8 +5,8 @@
 </div>
 
 <nav class="uni-nav">
-  @for (n of nav; track n.id) {
-    <button class="uni-dest" type="button" (click)="go(n.id)">
+  @for (n of nav; track n.id; let i = $index) {
+    <button class="uni-dest" type="button" [style.animation-delay.ms]="i * 70" (click)="go(n.id)">
       @if (badgeFor(n.id); as b) { <span class="uni-dest-badge">{{ b }}</span> }
       <span class="uni-dest-icon">{{ n.icon }}</span>
       <span class="uni-dest-name">{{ n.label }}</span>

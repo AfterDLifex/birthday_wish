@@ -21,6 +21,7 @@ import { UniverseShellComponent } from './features/universe/universe-shell';
 import { WorldHubComponent } from './features/world/world-hub';
 
 const INTRO_KEY = 'rishika_intro_opened';
+const SEEN_KEY = 'rishika_worlds_seen';
 
 const TABS = [
   { id: 'story', icon: 'i-book', label: 'Story' },
@@ -94,6 +95,15 @@ export class App implements AfterViewInit, OnDestroy {
 
   setTab(tab: string, btn?: HTMLElement): void {
     this.audio.click();
+    try {
+      const seen = JSON.parse(localStorage.getItem(SEEN_KEY) || '[]') as string[];
+      if (!seen.includes(tab)) {
+        seen.push(tab);
+        localStorage.setItem(SEEN_KEY, JSON.stringify(seen));
+      }
+    } catch {
+      /* noop */
+    }
     this.activeTab.set(tab);
     if (tab === 'games') {
       setTimeout(() => this.games.rebuildAll(), 60);
