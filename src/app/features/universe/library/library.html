@@ -1,18 +1,36 @@
-<div class="lib-head"><h3>The Midnight Library</h3><p class="lib-sub">Quiet shelves for quiet moments</p></div>
+<div class="lib-head"><h3>The Midnight Library</h3><p class="lib-sub">Every little feeling deserves a page</p></div>
 <div class="lib-shelves">
   @for (s of shelves; track s) {
     <button class="lib-shelf" [class.active]="selectedShelf() === s" type="button" (click)="selectedShelf.set(s)">{{ s }}</button>
   }
 </div>
-<div class="lib-grid">
-  @for (b of books(selectedShelf()); track b.id) {
-    <button class="uni-card lib-book" type="button" (click)="read(b)">
-      <span class="lib-book-icon">❧</span>
-      <span class="lib-book-title">{{ b.title }}</span>
-      <span class="lib-book-ex">{{ b.excerpt }}</span>
-    </button>
+
+@if (isSpecial(selectedShelf())) {
+  @if (selectedShelf() === reasonsShelf) {
+    <div class="uni-card lib-reason">
+      <span class="obs-extra-kicker">REASON #{{ reasonIndex() + 1 }} OF {{ reasonsCount }}</span>
+      <p class="lib-reason-text">{{ reason() }}</p>
+      <button class="btn-mini" type="button" (click)="nextReason()">Another reason</button>
+    </div>
+  } @else {
+    <div class="uni-card lib-fortune">
+      <span class="obs-extra-kicker">THE FORTUNE TELLER</span>
+      <p class="lib-fortune-text">{{ fortune() || 'Ask the stars anything — they always answer kindly.' }}</p>
+      <button class="glow-btn" type="button" (click)="drawFortune()">✨ Read my fortune</button>
+    </div>
   }
-</div>
+} @else {
+  <div class="lib-grid">
+    @for (b of books(selectedShelf()); track b.id) {
+      <button class="uni-card lib-book" type="button" (click)="read(b)">
+        <span class="lib-book-icon">❧</span>
+        <span class="lib-book-title">{{ b.title }}</span>
+        <span class="lib-book-ex">{{ b.excerpt }}</span>
+      </button>
+    }
+  </div>
+}
+
 @if (openBook(); as b) {
   <div class="uni-modal" (click)="openBook.set(null)">
     <div class="uni-modal-card lib-reader" (click)="$event.stopPropagation()">
