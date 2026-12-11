@@ -19,6 +19,8 @@ import { VowComponent } from './features/vow/vow';
 import { SpecialComponent } from './features/special/special';
 import { UniverseShellComponent } from './features/universe/universe-shell';
 
+const INTRO_KEY = 'rishika_intro_opened';
+
 const TABS = [
   { id: 'story', icon: 'i-book', label: 'Story' },
   { id: 'connection', icon: 'i-link', label: 'Our Connection' },
@@ -63,6 +65,7 @@ export class App implements AfterViewInit, OnDestroy {
 
   private story = viewChild(StoryComponent);
   private floating = viewChild(FloatingActionsComponent);
+  private intro = viewChild(IntroComponent);
   private progressBar = viewChild<ElementRef<HTMLElement>>('progressBar');
 
   private onScroll = () => this.updProgress();
@@ -100,6 +103,11 @@ export class App implements AfterViewInit, OnDestroy {
   }
 
   onIntroOpened(): void {
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch {
+      /* noop */
+    }
     this.audio.resume();
     this.fx.burst(window.innerWidth / 2, window.innerHeight * 0.45, 70);
     setTimeout(() => {
@@ -129,6 +137,14 @@ export class App implements AfterViewInit, OnDestroy {
     window.addEventListener('orientationchange', this.onOrientation);
     window.addEventListener('load', this.onLoad);
     this.updProgress();
+    try {
+      if (localStorage.getItem(INTRO_KEY)) {
+        this.activeTab.set('universe');
+        setTimeout(() => this.intro()?.open(), 80);
+      }
+    } catch {
+      /* noop */
+    }
   }
 
   ngOnDestroy(): void {
