@@ -1,4 +1,5 @@
-<div class="gd-head"><h3>The Dream Garden</h3><p class="gd-sub">Each visit helps a new flower bloom — no streaks required</p></div>
+<div class="gd-head"><h3>The Dream Garden</h3><p class="gd-sub">A little garden of beautiful things — it grows a little with every visit</p></div>
+
 <div class="gd-grid">
   @for (f of flowers; track f.id) {
     <button class="gd-flower" [id]="'flower-' + f.id" type="button"
@@ -16,4 +17,36 @@
       }
     </button>
   }
+</div>
+
+@if (progress().gardenWishes.length) {
+  <div class="gd-wishes">
+    <h4 class="gd-wishes-title">Your planted wishes</h4>
+    <div class="gd-wish-row">
+      @for (w of progress().gardenWishes; track w.id) {
+        <span class="obs-wish-chip">🌱 {{ w.text }}<em>{{ w.date }}</em></span>
+      }
+    </div>
+  </div>
+}
+
+<div class="gd-actions">
+  <div class="uni-card gd-action">
+    <span class="obs-extra-kicker">PLANT A LITTLE WISH</span>
+    <div class="wish-input-row">
+      <input class="wish-input" type="text" maxlength="140" placeholder="Something you hope for…" [value]="wishText()" (input)="wishText.set($any($event.target).value)" (keydown.enter)="plantWish()" />
+      <button class="btn-mini" type="button" (click)="plantWish()">Plant it</button>
+    </div>
+  </div>
+
+  <div class="uni-card gd-action">
+    <span class="obs-extra-kicker">RELEASE A WORRY</span>
+    <div class="wish-input-row">
+      <input class="wish-input" type="text" maxlength="140" placeholder="Something troubling your mind…" [value]="worryText()" (input)="worryText.set($any($event.target).value)" (keydown.enter)="releaseWorry()" />
+      <button class="btn-mini" type="button" (click)="releaseWorry()">Let it go</button>
+    </div>
+    @if (worryFloating()) {
+      <div class="gd-leaf">🍃 {{ worryText() || 'your worry' }}</div>
+    }
+  </div>
 </div>

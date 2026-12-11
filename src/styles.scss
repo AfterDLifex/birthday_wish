@@ -595,3 +595,18 @@ img,svg{display:block;max-width:100%;}
 .mu-timeline{max-width:720px;margin:clamp(24px,4vw,40px) auto 0;}
 .mu-timeline-title{font-family:var(--f-serif);font-style:italic;font-size:1.3rem;color:var(--gold-soft);text-align:center;margin-bottom:8px;}
 .mu-tl{margin-top:20px;}
+
+/* ============ DREAM GARDEN ============ */
+.gd-wishes{max-width:640px;margin:18px auto 0;text-align:center;}
+.gd-wishes-title{font-family:var(--f-serif);font-style:italic;font-size:1.05rem;color:var(--gold-soft);margin-bottom:10px;}
+.gd-wish-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;}
+.gd-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;max-width:860px;margin:clamp(20px,3vw,32px) auto 0;}
+.gd-action{min-height:0;padding:18px;text-align:left;align-items:stretch;gap:10px;position:relative;overflow:hidden;}
+.gd-action .wish-input-row{width:100%;}
+.gd-action .wish-input{flex:1 1 160px;}
+.gd-leaf{position:absolute;left:50%;top:-10px;font-family:var(--f-garamond);font-style:italic;font-size:.9rem;color:var(--mint);background:rgba(10,13,26,.9);border:1px solid rgba(95,224,192,.35);padding:6px 14px;border-radius:100px;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis;animation:leafFloat 2.6s ease-in forwards;pointer-events:none;}
+@keyframes leafFloat{
+  0%{transform:translate(-50%,0) rotate(-4deg);opacity:0;}
+  12%{opacity:1;}
+  100%{transform:translate(-30%,-190px) rotate(10deg);opacity:0;}
+}
