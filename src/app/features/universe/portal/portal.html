@@ -1,0 +1,20 @@
+<div class="pt-head"><h3>The Surprise Portal</h3><p class="pt-sub">Curated surprises — some need stars discovered first</p></div>
+<div class="pt-grid">
+  @for (s of surprises; track s.id) {
+    <button class="uni-card pt-card" [class.locked]="locked(s)" [class.viewed]="viewed(s)" type="button" (click)="open(s)">
+      <span class="pt-icon">{{ locked(s) ? '🔒' : '☄' }}</span>
+      <span class="pt-title">{{ s.title }}</span>
+      <span class="pt-desc">{{ locked(s) ? 'Discover ' + (s.requiresStars || 0) + ' stars to unlock' : s.description }}</span>
+    </button>
+  }
+</div>
+@if (opened(); as s) {
+  <div class="uni-modal" (click)="opened.set(null)">
+    <div class="uni-modal-card" (click)="$event.stopPropagation()">
+      <div class="uni-modal-icon">☄</div>
+      <h4>{{ s.title }}</h4>
+      <p class="uni-modal-desc">{{ s.body }}</p>
+      <button class="btn-mini" type="button" (click)="opened.set(null)">Close</button>
+    </div>
+  </div>
+}

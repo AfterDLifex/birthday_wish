@@ -1,0 +1,19 @@
+<div class="gd-head"><h3>The Dream Garden</h3><p class="gd-sub">Each visit helps a new flower bloom — no streaks required</p></div>
+<div class="gd-grid">
+  @for (f of flowers; track f.id) {
+    <button class="gd-flower" [id]="'flower-' + f.id" type="button"
+      [class.locked]="!unlocked(f)" [class.collected]="collected(f)" [class.blooming]="bloomed() === f.id"
+      (click)="bloom(f)">
+      <span class="gd-bloom">{{ collected(f) ? '❀' : unlocked(f) ? '✿' : '·' }}</span>
+      <span class="gd-name">{{ f.name }}</span>
+      <span class="gd-meaning">{{ f.meaning }}</span>
+      @if (collected(f) || bloomed() === f.id) {
+        <span class="gd-msg">{{ f.message }}</span>
+      } @else if (!unlocked(f)) {
+        <span class="gd-msg">Blooms on {{ f.unlockDate === '08-23' ? 'her birthday' : 'New Year' }} ✦</span>
+      } @else {
+        <span class="gd-msg">Tap to bloom</span>
+      }
+    </button>
+  }
+</div>

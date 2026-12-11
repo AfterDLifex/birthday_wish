@@ -17,6 +17,7 @@ import { WishesComponent } from './features/wishes/wishes';
 import { SkyComponent } from './features/sky/sky';
 import { VowComponent } from './features/vow/vow';
 import { SpecialComponent } from './features/special/special';
+import { UniverseShellComponent } from './features/universe/universe-shell';
 
 const TABS = [
   { id: 'story', icon: 'i-book', label: 'Story' },
@@ -26,6 +27,7 @@ const TABS = [
   { id: 'wishes', icon: 'i-heart', label: 'Wishes' },
   { id: 'sky', icon: 'i-constellation', label: 'Sky' },
   { id: 'special', icon: 'i-cake', label: 'Special' },
+  { id: 'universe', icon: 'i-star', label: 'Universe' },
   { id: 'vow', icon: 'i-seal', label: 'Vow' },
 ] as const;
 
@@ -42,6 +44,7 @@ const TABS = [
     SkyComponent,
     VowComponent,
     SpecialComponent,
+    UniverseShellComponent,
   ],
   templateUrl: './app.html',
 })

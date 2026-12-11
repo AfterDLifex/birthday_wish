@@ -46,6 +46,10 @@
       <app-special></app-special>
     </section>
 
+    <section id="universe" class="tab-pane" [class.show]="activeTab() === 'universe'">
+      <app-universe-shell></app-universe-shell>
+    </section>
+
     <section id="vow" class="tab-pane" [class.show]="activeTab() === 'vow'">
       <app-vow></app-vow>
     </section>

@@ -1,0 +1,27 @@
+<div class="mu-head"><h3>The Memory Museum</h3><p class="mu-sub">Five rooms of moments worth keeping</p></div>
+<div class="mu-rooms">
+  @for (r of rooms; track r.id) {
+    <button class="mu-room" [class.active]="selectedRoom() === r.id" type="button" (click)="selectedRoom.set(r.id)">
+      <span class="mu-room-icon">{{ r.icon }}</span><span>{{ r.name }}</span>
+    </button>
+  }
+</div>
+<div class="mu-grid">
+  @for (m of roomMemories(selectedRoom()); track m.id) {
+    <button class="uni-card mu-card" type="button" (click)="select(m)">
+      <span class="mu-card-title">{{ m.featured ? '★ ' : '' }}{{ m.title }}</span>
+      <span class="mu-card-desc">{{ m.date || 'A kept moment' }}</span>
+    </button>
+  }
+</div>
+@if (opened(); as m) {
+  <div class="uni-modal" (click)="opened.set(null)">
+    <div class="uni-modal-card mu-detail" (click)="$event.stopPropagation()">
+      <div class="uni-modal-icon">▣</div>
+      <div class="mu-date">{{ m.date }}</div>
+      <h4>{{ m.title }}</h4>
+      <p class="uni-modal-desc">{{ m.description }}</p>
+      <button class="btn-mini" type="button" (click)="opened.set(null)">Close</button>
+    </div>
+  </div>
+}
