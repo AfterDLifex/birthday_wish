@@ -1,16 +1,16 @@
 # birthday_wish
 
-A romantic, interactive birthday experience for **Rishika** — built with **Angular 22** and deployed free on **GitHub Pages**.
+A romantic, interactive birthday experience for **Rishika** - built with **Angular 22** and deployed free on **GitHub Pages**.
 
 🌐 **Live:** https://afterdlifex.github.io/birthday_wish/
 
 ## Features
 
 ### Tabs
-- **Story** — hero section, live "time since her star arrived" timer (since 23 Aug 2002), animated love meter, ignite-the-sky burst
-- **Our Connection** — chapters, timeline, and a love letter
-- **Poems** — 5 switchable poems in different typographic styles
-- **Games** — 12 mini-games:
+- **Story** - hero section, live "time since her star arrived" timer (since 23 Aug 2002), animated love meter, ignite-the-sky burst
+- **Our Connection** - chapters, timeline, and a love letter
+- **Poems** - 5 switchable poems in different typographic styles
+- **Games** - 12 mini-games:
   - Memory of Us (flip cards)
   - Catch a Falling Star
   - Words of the Stars (word search)
@@ -23,14 +23,14 @@ A romantic, interactive birthday experience for **Rishika** — built with **Ang
   - Name a Star
   - Heart Rush
   - Wish Wheel
-- **Wishes** — flip-to-reveal wish cards, draw-on-canvas stardust (save as PNG), persistent Wish Jar (localStorage)
-- **Sky** — sky readings generator
-- **Special** — live countdown to Aug 23, "Send a Hug" button, "Open When…" flip letters, rotating love notes
-- **Vow** — the five promises
+- **Wishes** - flip-to-reveal wish cards, draw-on-canvas stardust (save as PNG), persistent Wish Jar (localStorage)
+- **Sky** - sky readings generator
+- **Special** - live countdown to Aug 23, "Send a Hug" button, "Open When…" flip letters, rotating love notes
+- **Vow** - the five promises
 
 ### Delight & UX
 - Gift-box intro overlay with ambient music (WebAudio, no audio files)
-- 4 color themes (Starlight, Rose Quartz, Sea Glass, Amber Dusk) — persisted
+- 4 color themes (Starlight, Rose Quartz, Sea Glass, Amber Dusk) - persisted
 - Particle engine: starfield, bursts, shooting stars, cursor heart-bead trail
 - Ambient floating hearts/roses drifting up the screen
 - Double-click anywhere for a burst; type `love` for a secret celebration
@@ -39,7 +39,7 @@ A romantic, interactive birthday experience for **Rishika** — built with **Ang
 
 ## Tech stack
 
-- **Angular 22** — standalone components, signals, `@for`/`@if`, no NgModules
+- **Angular 22** - standalone components, signals, `@for`/`@if`, no NgModules
 - **TypeScript** (strict-ish config), **SCSS** global theme with CSS custom properties
 - Plain DOM/canvas game engines inside injectable services
 - **GitHub Actions** → GitHub Pages deployment
