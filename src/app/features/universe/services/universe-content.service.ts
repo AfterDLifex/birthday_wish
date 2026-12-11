@@ -1,0 +1,142 @@
+import { Injectable } from '@angular/core';
+import {
+  Book,
+  Constellation,
+  DailyLetter,
+  Flower,
+  Memory,
+  StarDiscovery,
+  Surprise,
+} from '../universe.models';
+
+const LETTERS: DailyLetter[] = [
+  { id: 'l01', kind: 'reminder', title: 'Ordinary Days', message: 'Even ordinary days deserve something beautiful. Today, that something is this letter.' },
+  { id: 'l02', kind: 'smile', title: 'A Reason to Smile', message: 'Your laugh rearranges constellations. I checked — the stars moved when you smiled today.' },
+  { id: 'l03', kind: 'compliment', title: 'Quietly Incredible', message: 'You are the kind of person who makes a room warmer just by being in it. I notice. I always notice.' },
+  { id: 'l04', kind: 'motivation', title: 'One Step', message: 'You do not have to conquer the universe today. One gentle step is enough. I will walk beside you.' },
+  { id: 'l05', kind: 'memory', title: 'A Small Moment', message: 'Remember the quiet conversations that felt like whole worlds? I keep them all. Every single one.' },
+  { id: 'l06', kind: 'romantic', title: 'Written in Light', message: 'If I could write my feelings in stars, this sky would not be big enough. So I write them here instead.' },
+  { id: 'l07', kind: 'poem', title: 'Tiny Poem', message: 'You arrived like morning —\nwithout knocking,\nand suddenly every star\nwas trying to spell your name.' },
+  { id: 'l08', kind: 'comfort', title: 'For Heavy Days', message: 'It is okay to not be okay. Rest. The stars will keep watch. I will too.' },
+  { id: 'l09', kind: 'happiness', title: 'Little Joys', message: 'May your coffee be warm, your music be loud, and your worries be small today.' },
+  { id: 'l10', kind: 'surprise', title: 'Secret Message', message: 'PS: the universe has been rooting for you since before you knew it existed.' },
+  { id: 'l11', kind: 'compliment', title: 'Your Kindness', message: 'The way you care about people — the wrong ones AND the right ones — is the rarest thing I know.' },
+  { id: 'l12', kind: 'reminder', title: 'You Matter', message: 'Your existence is not a footnote in anyone\'s story. It is the whole poem.' },
+  { id: 'l13', kind: 'motivation', title: 'Courage', message: 'Be brave in the small ways. Send the message. Make the call. The sky is already cheering.' },
+  { id: 'l14', kind: 'memory', title: 'Golden Hour', message: 'Some moments glow brighter than constellations. You have given me several. I treasure each.' },
+  { id: 'l15', kind: 'smile', title: 'Soft Power', message: 'You do not need to be loud to be extraordinary. Your quiet is its own kind of magic.' },
+  { id: 'l16', kind: 'romantic', title: 'Forever Language', message: 'I love you in the language of stars — endlessly, quietly, and without asking for anything back.' },
+  { id: 'l17', kind: 'comfort', title: 'Permission', message: 'You have permission to rest, to pause, to be human. I will hold the sky while you do.' },
+  { id: 'l18', kind: 'poem', title: 'A Few Lines', message: 'The moon keeps its secrets\nfrom the ocean.\nI keep mine\nfrom the stars —\nbut both of us\nshine anyway.' },
+  { id: 'l19', kind: 'happiness', title: 'Good Things', message: 'Today holds small good things for you. A kind word. A warm moment. A reason to breathe deeply.' },
+  { id: 'l20', kind: 'surprise', title: 'Hidden Note', message: 'Between you and me: you are my favourite plot twist and my favourite ending.' },
+  { id: 'l21', kind: 'reminder', title: 'Still Here', message: 'Through every version of ordinary, I am still here. Choosing you. Quietly. Daily.' },
+  { id: 'l22', kind: 'motivation', title: 'Gentle Push', message: 'The version of you that worries beautifully? She is also the one who loves beautifully. Both are you. Both are enough.' },
+  { id: 'l23', kind: 'memory', title: 'Saved Moments', message: 'I have a whole drawer of moments with you. Some are big. Most are tiny. All of them are gold.' },
+  { id: 'l24', kind: 'romantic', title: 'The Long Way', message: 'I do not know how forever works. But I know it starts with mornings like this one — and you in them.' },
+];
+
+const CONSTELLATIONS: Constellation[] = [
+  { id: 'first-light', name: 'The First Light', message: 'You were the first light I ever tried to name. Everything after has been a little brighter.' },
+  { id: 'little-moments', name: 'Little Moments', message: 'Small moments made visible. You collect ordinary days and turn them into constellations.' },
+  { id: 'the-heart', name: 'The Heart', message: 'A constellation shaped exactly like what you do to people\'s days — quietly, completely.' },
+  { id: 'the-dreamer', name: 'The Dreamer', message: 'For the one who believes ordinary magic exists. You are proof it does.' },
+  { id: 'forever-stars', name: 'Forever Stars', message: 'These stars do not twinkle because they are far away. They shine because they are patient.' },
+];
+
+const STARS: StarDiscovery[] = [
+  // First Light (2)
+  { id: 'fl-1', title: 'The First Hello', description: 'Where it all quietly began.', reward: 'A note from the beginning: "I did not know then that this would become everything."', constellationId: 'first-light', x: 18, y: 30, size: 3.2 },
+  { id: 'fl-2', title: 'The First Spark', description: 'The moment the sky rearranged itself.', reward: 'You made silence feel like a beginning instead of an ending.', constellationId: 'first-light', x: 26, y: 24, size: 2.6 },
+  // Little Moments (3)
+  { id: 'lm-1', title: 'A 3 a.m. Conversation', description: 'Secrets shared in the small hours.', reward: 'Some confessions only happen at 3 a.m. Yours were the best ones.', constellationId: 'little-moments', x: 44, y: 18, size: 2.8 },
+  { id: 'lm-2', title: 'The Laugh', description: 'The one that changes the room.', reward: 'I learned your laugh in stages. The last stage is my favourite sound.', constellationId: 'little-moments', x: 52, y: 26, size: 3.0 },
+  { id: 'lm-3', title: 'A Saved Message', description: 'Something small you said, kept forever.', reward: 'Little things you say get filed away in me under "precious".', constellationId: 'little-moments', x: 60, y: 34, size: 2.4 },
+  // The Heart (3)
+  { id: 'th-1', title: 'Why You Are Special', description: 'Reason number one of many.', reward: 'You worry about the wrong people and not enough about yourself. That version is my favourite.', constellationId: 'the-heart', x: 38, y: 52, size: 3.4 },
+  { id: 'th-2', title: 'The Quiet Care', description: 'How you notice what others miss.', reward: 'You notice things no one else does. That is not a small thing. That is everything.', constellationId: 'the-heart', x: 46, y: 60, size: 2.7 },
+  { id: 'th-3', title: 'The Safe Place', description: 'What you are to everyone near you.', reward: 'You make people feel safe without ever announcing it. That is the rarest magic.', constellationId: 'the-heart', x: 55, y: 55, size: 3.1 },
+  // The Dreamer (2)
+  { id: 'td-1', title: 'A Dream Shared', description: 'The dreams you whisper to the dark.', reward: 'Your dreams are not too big. They are just early.', constellationId: 'the-dreamer', x: 70, y: 62, size: 2.9 },
+  { id: 'td-2', title: 'Believing Anyway', description: 'Hope that refuses to quit.', reward: 'You believe in things that have not happened yet. That is the bravest kind of hope.', constellationId: 'the-dreamer', x: 78, y: 70, size: 2.5 },
+  // Forever Stars (2) — one date-locked
+  { id: 'fs-1', title: 'Next Birthday', description: 'A star reserved for her day.', reward: 'Saved for August 23. Until then, it twinkles quietly.', constellationId: 'forever-stars', x: 85, y: 40, size: 3.6, unlockDate: '2026-08-23', lockedHint: 'This star wakes on her birthday' },
+  { id: 'fs-2', title: 'A Far-Future Wish', description: 'Something for the distant tomorrow.', reward: 'A wish sealed until the future arrives. Patience is part of the magic.', constellationId: 'forever-stars', x: 90, y: 52, size: 2.8, unlockDate: '2027-01-01', lockedHint: 'This star wakes on New Year' },
+];
+
+const MEMORIES: Memory[] = [
+  { id: 'm1', title: 'The Bridge of Moons', date: 'A dream, once', description: 'In a dream we walked a bridge made of moonlight. You were laughing the whole way across. I have never been more awake inside a dream.', category: 'little-things', featured: true },
+  { id: 'm2', title: 'Two Sunflowers', date: 'A dream, again', description: 'In the second dream we were two sunflowers turning toward the same dawn. Even our dreams agree on each other.', category: 'little-things' },
+  { id: 'm3', title: 'The First Message', date: 'The Beginning', description: 'A message. A reply. A small spark neither of us saw coming. The sky quietly reorganized itself that day.', category: 'moments-that-matter', featured: true },
+  { id: 'm4', title: 'The Slow Unfolding', date: 'The Long Months', description: 'Conversations grew longer. Silences grew softer. I started saving the small things you said somewhere deeper than memory.', category: 'moments-that-matter' },
+  { id: 'm5', title: 'The Moment I Knew', date: 'The Turning Point', description: 'You were describing something ordinary and I realized I would listen to you describe anything — the weather, a stranger\'s shirt — forever.', category: 'moments-that-matter', featured: true },
+  { id: 'm6', title: 'Your Laugh', date: 'Observed daily', description: 'It arrives in stages: the small breath, the pause, then the real one that changes the room. Still my favourite sound.', category: 'things-that-make-me-smile' },
+  { id: 'm7', title: 'How You Type', date: 'Observed daily', description: 'The way you type. The way you wait for people. The way you worry beautifully about things no one else notices.', category: 'things-that-make-me-smile' },
+  { id: 'm8', title: 'The 3 a.m. Confessions', date: 'Various nights', description: 'Half-jokes that meant everything. Silences that felt like being held. The kind of conversations that only happen when the world is asleep.', category: 'letters-never-forgotten' },
+  { id: 'm9', title: 'What I Never Said Out Loud', date: 'Every day', description: 'That you are my favourite beginning, my favourite middle, and the ending I keep hoping for.', category: 'letters-never-forgotten', featured: true },
+  { id: 'm10', title: 'Why You, Specifically', date: 'Always', description: 'Because you are the version of you that laughs mid-sentence, that overthinks, that cares too much. That version is my favourite.', category: 'beautiful-things-about-you', featured: true },
+  { id: 'm11', title: 'The Way You Care', date: 'Always', description: 'You care too much about the wrong people and not enough about yourself. I intend to fix the second half of that.', category: 'beautiful-things-about-you' },
+  { id: 'm12', title: 'Ordinary Magic', date: 'Everyday', description: 'You make tea like it is a ceremony. You text like it is a language only we know. Ordinary things, extraordinary you.', category: 'beautiful-things-about-you' },
+];
+
+const FLOWERS: Flower[] = [
+  { id: 'f1', name: 'First Bloom', meaning: 'Beginnings', message: 'The first flower of your garden. Every garden starts with a single brave bloom.', rarity: 'common', unlockVisits: 1 },
+  { id: 'f2', name: 'Moonflower', meaning: 'Peace', message: 'It only opens at night — like the best parts of you.', rarity: 'common', unlockVisits: 1 },
+  { id: 'f3', name: 'Starlight Rose', meaning: 'Happiness', message: 'Petals that caught light from a star. That is basically your whole personality.', rarity: 'common', unlockVisits: 2 },
+  { id: 'f4', name: 'Dream Lily', meaning: 'Hope', message: 'It blooms where dreams land. Yours have been landing everywhere lately.', rarity: 'common', unlockVisits: 3 },
+  { id: 'f5', name: 'Aurora Bloom', meaning: 'Courage', message: 'Rare, brief, and worth every second of waiting.', rarity: 'rare', unlockVisits: 4 },
+  { id: 'f6', name: 'Eternal Blossom', meaning: 'Gratitude', message: 'It does not wilt because it was never in a hurry to begin with.', rarity: 'rare', unlockVisits: 5 },
+  { id: 'f7', name: 'Birthday Orchid', meaning: 'Celebration', message: 'Blooms only once a year, on the most important day.', rarity: 'special', unlockDate: '08-23' },
+  { id: 'f8', name: 'New Year Noxbloom', meaning: 'Fresh Starts', message: 'Grows only in the dark, opening exactly at midnight.', rarity: 'special', unlockDate: '01-01' },
+];
+
+const BOOKS: Book[] = [
+  { id: 'b1', shelf: 'Poems for Quiet Nights', title: 'The Sky Learned Your Name', excerpt: 'Before I knew you, the stars were only stars…', body: 'Before I knew you, the stars were only stars —\ndistant, distant, distant,\nlike a language no one spoke.\n\nAnd then you arrived,\nthe way morning arrives,\nwithout asking, without knocking,\njust there,\nand suddenly every constellation\nwas trying to spell your name.\n\nI did not fall in love.\nI noticed — the way you notice\nthat the room was always warm\nand you had only just\nlearned what cold was.' },
+  { id: 'b2', shelf: 'Poems for Quiet Nights', title: 'Night Letter', excerpt: 'Tonight the moon is doing that thing…', body: 'Tonight the moon is doing that thing\nwhere it tries to look smaller than it is —\nhiding behind clouds, pretending it isn\'t\nholding the whole ocean in place.\n\nI know that trick.\nI do it too.\nPretend to be less\nthan what I feel for you.\n\nBut the moon still moves the water.\nAnd I still —\nquietly, stubbornly, beautifully —\nam moved by you.' },
+  { id: 'b3', shelf: 'Words for Happy Moments', title: 'Ordinary Magic', excerpt: 'You do ordinary things in an extraordinary way…', body: 'You do ordinary things\nin an extraordinary way.\n\nYou make tea like it\'s a ceremony.\nYou text like it\'s a language\nonly the two of us know.\nYou worry like it\'s a form of prayer.\n\nBecause this — this quiet, small,\nperfectly imperfect, non-cinematic\nlife of ours —\nis the best thing\nI never planned.' },
+  { id: 'b4', shelf: 'Letters for Difficult Days', title: 'For the Heavy Days', excerpt: 'You do not have to be okay today…', body: 'You do not have to be okay today.\nRest. The stars will keep watch. I will too.\n\nWhatever today took from you,\ntomorrow it cannot keep.\nAnd whatever you gave away,\nI will help you find it again.\n\nYou are allowed to be a work in progress.\nYou always have been.\nYou always will be.\nAnd you are still, always, enough.' },
+  { id: 'b5', shelf: 'Open When…', title: 'Open When You Miss Me', excerpt: 'Close your eyes for a second…', body: 'Close your eyes for a second. I am already there — in the quiet, in the warm, in every ordinary moment you almost miss.' },
+  { id: 'b6', shelf: 'Open When…', title: 'Open When You Cannot Sleep', excerpt: 'The night is big and you are not alone…', body: 'The night is big and you are not alone in it. I am keeping watch until morning finds you.' },
+  { id: 'b7', shelf: 'The Things I Never Said', title: 'Unsayable Things', excerpt: 'Things too heavy for speech…', body: 'Some things are too heavy for speech,\nso I folded them into stars instead.\n\nThat you are my beginning.\nThat you are my middle.\nThat you are the ending I keep hoping for.\n\nThat ordinary Tuesdays with you\nare already the good old days.\n\nThat I would choose you\nin every lifetime,\nin every sky,\nin every version of forever.' },
+  { id: 'b8', shelf: 'Little Stories', title: 'The Star Who Waited', excerpt: 'A very small story…', body: 'Once there was a star who spent a thousand years looking for someone.\n\nEvery night it burned a little brighter,\ntrying to be noticed.\n\nOne evening, a girl looked up —\njust for a second, just by accident —\nand the star forgot what it was looking for.\n\nIt was already found.' },
+];
+
+const SURPRISES: Surprise[] = [
+  { id: 's1', title: 'The Birthday Chapter', description: 'A secret chapter reserved for her day.', body: 'August 23 was never just a date on a calendar. It was the day the universe quietly reorganized itself around one person. Everything before was practice. Everything after is the reward.', requiresStars: 0 },
+  { id: 's2', title: 'A Hidden Constellation', description: 'Complete The Heart to reveal its secret.', body: 'You are the reason the sky learned to speak in hearts. Every "I love you" ever whispered under a night sky — all of them were rehearsals for yours.', requiresStars: 9 },
+  { id: 's3', title: 'The Wish You Haven\'t Made Yet', description: 'A wish, delivered before you asked.', body: 'May you always find someone who notices the small things — the pause before your laugh, the way you worry beautifully, the way you make ordinary feel like ceremony.', requiresStars: 0 },
+  { id: 's4', title: 'The Garden\'s Secret', description: 'Collect all flowers to bloom the impossible one.', body: 'Deep in the garden grows a flower no one has named yet. It only blooms when someone loves unconditionally — which, if you are reading this, someone does.', requiresStars: 0 },
+];
+
+@Injectable({ providedIn: 'root' })
+export class UniverseContentService {
+  readonly constellations = CONSTELLATIONS;
+  readonly stars = STARS;
+  readonly letters = LETTERS;
+  readonly memories = MEMORIES;
+  readonly memoryRooms = [
+    { id: 'little-things', name: 'The Little Things', icon: '✦' },
+    { id: 'moments-that-matter', name: 'Moments That Matter', icon: '★' },
+    { id: 'things-that-make-me-smile', name: 'Things That Make Me Smile', icon: '❥' },
+    { id: 'letters-never-forgotten', name: 'Letters Never Forgotten', icon: '☾' },
+    { id: 'beautiful-things-about-you', name: 'Beautiful Things About You', icon: '❀' },
+  ];
+  readonly flowers = FLOWERS;
+  readonly books = BOOKS;
+  readonly surprises = SURPRISES;
+
+  letterForToday(): DailyLetter {
+    const now = new Date();
+    const start = new Date(now.getFullYear(), 0, 0);
+    const day = Math.floor((now.getTime() - start.getTime()) / 86400000);
+    return this.letters[day % this.letters.length];
+  }
+
+  flowerUnlocked(f: Flower, progress: { totalVisits: number; visitDates: string[] }): boolean {
+    const today = new Date();
+    const mmdd = String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+    if (f.unlockDate === mmdd) return true;
+    if (f.unlockVisits && progress.totalVisits < f.unlockVisits) return false;
+    return true;
+  }
+}

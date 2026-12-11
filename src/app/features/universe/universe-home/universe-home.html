@@ -1,0 +1,40 @@
+<div class="uni-welcome">
+  <h3>{{ p().totalVisits > 1 ? 'Welcome back, stargazer.' : 'A new chapter awaits.' }}</h3>
+  <p>The universe has kept a little something for you.</p>
+</div>
+
+<div class="uni-cards">
+  <button class="uni-card" type="button" (click)="go('letters')">
+    <span class="uni-card-badge" [class.new]="letterIsNew">{{ letterIsNew ? 'New' : 'Read' }}</span>
+    <span class="uni-card-icon">✉</span>
+    <span class="uni-card-title">Today's Letter</span>
+    <span class="uni-card-desc">{{ letter.title }}</span>
+  </button>
+  <button class="uni-card" type="button" (click)="go('observatory')">
+    <span class="uni-card-badge">{{ starsFound }}/{{ totalStars }}</span>
+    <span class="uni-card-icon">✦</span>
+    <span class="uni-card-title">The Observatory</span>
+    <span class="uni-card-desc">{{ totalStars - starsFound }} stars still waiting</span>
+  </button>
+  <button class="uni-card" type="button" (click)="go('garden')">
+    <span class="uni-card-icon">❀</span>
+    <span class="uni-card-title">Your Garden</span>
+    <span class="uni-card-desc">Your flowers are growing</span>
+  </button>
+  <button class="uni-card" type="button" (click)="go('museum')">
+    <span class="uni-card-icon">▣</span>
+    <span class="uni-card-title">Memory Museum</span>
+    <span class="uni-card-desc">Moments to revisit</span>
+  </button>
+  <button class="uni-card" type="button" (click)="go('library')">
+    <span class="uni-card-icon">❧</span>
+    <span class="uni-card-title">Midnight Library</span>
+    <span class="uni-card-desc">Quiet shelves of words</span>
+  </button>
+  <button class="uni-card" type="button" (click)="go('portal')">
+    <span class="uni-card-icon">☄</span>
+    <span class="uni-card-title">Surprise Portal</span>
+    <span class="uni-card-desc">Something unexpected</span>
+  </button>
+</div>
+<p class="uni-foot">There is no hurry. Explore at your own pace.</p>

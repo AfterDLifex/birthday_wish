@@ -1,0 +1,37 @@
+<div class="uni-hero">
+  <div class="uni-eyebrow">THE RISHIKA UNIVERSE</div>
+  <h2 class="uni-title">Somewhere Among the Stars</h2>
+  <p class="uni-sub">A little universe, with a little something waiting for you.</p>
+</div>
+
+<nav class="uni-nav">
+  @for (n of nav; track n.id) {
+    <button class="uni-dest" type="button" (click)="go(n.id)">
+      <span class="uni-dest-icon">{{ n.icon }}</span>
+      <span class="uni-dest-name">{{ n.label }}</span>
+      <span class="uni-dest-desc">{{ n.desc }}</span>
+    </button>
+  }
+  <button class="uni-dest" type="button" (click)="go('home')">
+    <span class="uni-dest-icon">⌂</span>
+    <span class="uni-dest-name">Home</span>
+    <span class="uni-dest-desc">Back to the universe</span>
+  </button>
+</nav>
+
+<div class="uni-back">
+  <button class="btn-mini" type="button" (click)="go('home')">← Home</button>
+</div>
+
+@if (view() === 'home') {
+  <app-universe-home (navigate)="go($event)"></app-universe-home>
+} @else {
+  <div class="uni-stage">
+    @if (view() === 'observatory') { <app-observatory></app-observatory> }
+    @if (view() === 'letters') { <app-letters></app-letters> }
+    @if (view() === 'museum') { <app-museum></app-museum> }
+    @if (view() === 'garden') { <app-garden></app-garden> }
+    @if (view() === 'library') { <app-library></app-library> }
+    @if (view() === 'portal') { <app-portal></app-portal> }
+  </div>
+}
