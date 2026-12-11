@@ -1,4 +1,20 @@
-<div class="pt-head"><h3>The Surprise Portal</h3><p class="pt-sub">Curated surprises — some need stars discovered first</p></div>
+<div class="pt-head"><h3>The Surprise Portal</h3><p class="pt-sub">Not everything needs an explanation</p></div>
+
+<div class="pt-daily uni-card" role="button" tabindex="0" (click)="open(daily)" (keydown.enter)="open(daily)">
+  <span class="obs-extra-kicker">TODAY'S SURPRISE</span>
+  <span class="pt-daily-title">{{ daily.title }}</span>
+  <span class="pt-daily-desc">{{ locked(daily) ? 'Discover ' + (daily.requiresStars || 0) + ' stars to unlock' : daily.description }}</span>
+  <span class="uh-discovery-cta">{{ locked(daily) ? '🔒 Locked' : 'Open portal →' }}</span>
+</div>
+
+<div class="pt-countdown">
+  @if (countdown.isToday) {
+    <span class="pt-cd-text">Today is her day — happy birthday, Rishika ✦</span>
+  } @else {
+    <span class="pt-cd-text">✦ {{ countdown.days }} days until her birthday — the portal hums a little brighter</span>
+  }
+</div>
+
 <div class="pt-grid">
   @for (s of surprises; track s.id) {
     <button class="uni-card pt-card" [class.locked]="locked(s)" [class.viewed]="viewed(s)" type="button" (click)="open(s)">
@@ -8,6 +24,7 @@
     </button>
   }
 </div>
+
 @if (opened(); as s) {
   <div class="uni-modal" (click)="opened.set(null)">
     <div class="uni-modal-card" (click)="$event.stopPropagation()">
