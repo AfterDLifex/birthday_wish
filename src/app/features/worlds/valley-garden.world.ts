@@ -461,6 +461,52 @@ export const valleyGardenWorld: WorldDefinition = {
       ctx.addCreature(portal);
     });
 
+    /* ------------------------------ fairy dust ------------------------------- */
+
+    // glowing motes that drift and twinkle like fairy magic over the meadow
+    const FD = 130;
+    const fdPos = new Float32Array(FD * 3);
+    const fdCol = new Float32Array(FD * 3);
+    const fdSeed = new Float32Array(FD);
+    const fdPalette = [new THREE.Color('#ffd166'), new THREE.Color('#ff9ec4'), new THREE.Color('#9fe8ff'), new THREE.Color('#d8b4ff')];
+    for (let i = 0; i < FD; i++) {
+      fdPos[i * 3] = (rand() - 0.5) * 230;
+      fdPos[i * 3 + 1] = 0.6 + rand() * 5.5;
+      fdPos[i * 3 + 2] = (rand() - 0.5) * 230;
+      fdSeed[i] = rand() * 100;
+      const c = fdPalette[Math.floor(rand() * fdPalette.length)];
+      fdCol[i * 3] = c.r;
+      fdCol[i * 3 + 1] = c.g;
+      fdCol[i * 3 + 2] = c.b;
+    }
+    const fdGeo = new THREE.BufferGeometry();
+    fdGeo.setAttribute('position', new THREE.BufferAttribute(fdPos, 3));
+    fdGeo.setAttribute('color', new THREE.BufferAttribute(fdCol, 3));
+    const fdMat = new THREE.PointsMaterial({
+      size: 0.24,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      sizeAttenuation: true,
+    });
+    const fairyDust = new THREE.Points(fdGeo, fdMat);
+    ctx.scene.add(fairyDust);
+    ctx.addUpdater((t) => {
+      const p = fdGeo.attributes['position'] as THREE.BufferAttribute;
+      for (let i = 0; i < FD; i++) {
+        const s = fdSeed[i];
+        p.setX(i, p.getX(i) + Math.sin(t * 0.5 + s) * 0.012);
+        p.setZ(i, p.getZ(i) + Math.cos(t * 0.4 + s * 0.7) * 0.012);
+        p.setY(i, p.getY(i) + Math.sin(t * 0.8 + s * 1.3) * 0.008);
+        if (p.getY(i) > 6.5) p.setY(i, 0.5);
+        if (p.getY(i) < 0.3) p.setY(i, 6);
+      }
+      p.needsUpdate = true;
+      fdMat.opacity = 0.65 + Math.sin(t * 1.7) * 0.2;
+    });
+
     /* ---------------------------------- sky ---------------------------------- */
 
     const clouds: THREE.Group[] = [];
