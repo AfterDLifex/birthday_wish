@@ -447,6 +447,37 @@ export const valleyGardenWorld: WorldDefinition = {
     const castle = kit.makeCastle();
     castle.position.set(castleX, castleBaseY, castleZ);
     castle.rotation.y = 0;
+    // peaceful courtyard fountain before the castle steps
+    const fX = 20;
+    const fZ = -88;
+    const fG = new THREE.Group();
+    const stoneMatF = new THREE.MeshStandardMaterial({ color: '#cfc4b0', roughness: 0.9 });
+    const basin = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.6, 0.8, 18), stoneMatF);
+    basin.position.y = 0.4;
+    basin.castShadow = true;
+    basin.receiveShadow = true;
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.55, 1.6, 12), stoneMatF);
+    pedestal.position.y = 1.4;
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.7, 0.4, 14), stoneMatF);
+    bowl.position.y = 2.3;
+    const fWater = new THREE.Mesh(
+      new THREE.CircleGeometry(2.2, 20),
+      new THREE.MeshStandardMaterial({ color: '#4aa3d8', transparent: true, opacity: 0.85, roughness: 0.15, metalness: 0.1 }),
+    );
+    fWater.rotation.x = -Math.PI / 2;
+    fWater.position.y = 0.78;
+    const bowlWater = fWater.clone();
+    bowlWater.scale.setScalar(0.42);
+    bowlWater.position.y = 2.52;
+    fG.add(basin, pedestal, bowl, fWater, bowlWater);
+    fG.position.set(fX, ground(fX, fZ), fZ);
+    ctx.scene.add(fG);
+    ctx.addUpdater((t) => {
+      const m = fWater.material as THREE.MeshStandardMaterial;
+      m.opacity = 0.78 + Math.sin(t * 2.4) * 0.07;
+      bowlWater.position.y = 2.52 + Math.sin(t * 3.1) * 0.015;
+    });
+
     ctx.scene.add(castle);
     ctx.addUpdater((t) => kit.tickCastle(castle, t));
 
