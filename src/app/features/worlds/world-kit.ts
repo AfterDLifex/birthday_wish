@@ -334,7 +334,7 @@ export function buildRealisticWater(
     waterNormals: tex.waterNormals,
     sunDirection: sunDirection.clone().normalize(),
     sunColor: 0xfff0cc,
-    waterColor: 0x165e78,
+    waterColor: 0x2e8fd0,
     distortionScale: 2.2,
     fog: true,
     alpha: 1.0,
@@ -706,9 +706,10 @@ export function scatterFlowers(scene: THREE.Scene, opts: ScatterFlowersOptions):
     q.setFromEuler(e);
     const headScale = sc * (0.85 + opts.rand() * 0.4);
     s.set(headScale, headScale, headScale);
-    const hx = spot.x + Math.sin(lean) * h * sc * 0.5;
-    const hz = spot.z + Math.cos(lean * 0.7) * h * sc * 0.5;
-    const hy = gy + h * sc;
+    // track the leaning stem tip and sink the head into it so they connect
+    const hx = spot.x + Math.sin(lean) * h * sc * 0.85;
+    const hz = spot.z + Math.sin(lean * 0.7) * h * sc * 0.85;
+    const hy = gy + h * sc - opts.type.headSize * headScale * 0.9;
     p.set(hx, hy, hz);
     m.compose(p, q, s);
     heads.setMatrixAt(placed, m);

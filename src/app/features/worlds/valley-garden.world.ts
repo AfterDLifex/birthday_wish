@@ -48,12 +48,12 @@ interface ZoneDef extends WorldZone {
 }
 
 const ZONES: ZoneDef[] = [
-  { id: 'meadow', name: 'Flower Crown Meadow', x: 0, z: 12, radius: 30, flowerMix: ['daisy', 'tulip', 'rose'], density: 420 },
-  { id: 'roses', name: 'Rose Terrace', x: -62, z: 28, radius: 26, flowerMix: ['rose', 'rose', 'lavender', 'tulip'], density: 380 },
-  { id: 'sunflowers', name: 'Sunflower Field', x: 66, z: -28, radius: 28, flowerMix: ['sunflower', 'sunflower', 'daisy'], density: 300 },
-  { id: 'brook', name: 'Brookside Bridge', x: -12, z: -34, radius: 22, flowerMix: ['daisy', 'lavender', 'tulip'], density: 260 },
-  { id: 'pines', name: 'Pine Grove', x: -8, z: 92, radius: 30, flowerMix: ['lavender', 'daisy', 'rose'], density: 240 },
-  { id: 'castle', name: "Princess's Castle", x: 20, z: -102, radius: 32, flowerMix: ['rose', 'tulip'], density: 160 },
+  { id: 'meadow', name: 'Flower Crown Meadow', x: 0, z: 12, radius: 30, flowerMix: ['daisy', 'tulip', 'rose'], density: 720 },
+  { id: 'roses', name: 'Rose Terrace', x: -62, z: 28, radius: 26, flowerMix: ['rose', 'rose', 'lavender', 'tulip'], density: 640 },
+  { id: 'sunflowers', name: 'Sunflower Field', x: 66, z: -28, radius: 28, flowerMix: ['sunflower', 'sunflower', 'daisy'], density: 520 },
+  { id: 'brook', name: 'Brookside Bridge', x: -12, z: -34, radius: 22, flowerMix: ['daisy', 'lavender', 'tulip'], density: 480 },
+  { id: 'pines', name: 'Pine Grove', x: -8, z: 92, radius: 30, flowerMix: ['lavender', 'daisy', 'rose'], density: 440 },
+  { id: 'castle', name: "Princess's Castle", x: 20, z: -102, radius: 32, flowerMix: ['rose', 'tulip'], density: 320 },
 ];
 
 /* Glowing doorways — walk into one and press E (or tap) to visit that feature. */
@@ -195,6 +195,73 @@ export const valleyGardenWorld: WorldDefinition = {
     bridge.rotation.y = Math.atan2(-bzAxis, bxAxis);
     ctx.scene.add(bridge);
 
+    /* ------------------------- river life under the bridge ------------------------ */
+
+    // lily pads floating on the brook, denser near the bridge crossing
+    const padGeo = new THREE.CircleGeometry(0.42, 10, 0.35, Math.PI * 1.85);
+    padGeo.rotateX(-Math.PI / 2);
+    const padMat = new THREE.MeshStandardMaterial({ color: '#3e8e4e', roughness: 0.9 });
+    const pads = new THREE.InstancedMesh(padGeo, padMat, 90);
+    const pm = new THREE.Matrix4();
+    const pq = new THREE.Quaternion();
+    const ps = new THREE.Vector3();
+    const pp = new THREE.Vector3();
+    const pcol = new THREE.Color();
+    let padCount = 0;
+    for (let i = 0; i < 400 && padCount < 90; i++) {
+      const p = stream[Math.floor(rand() * stream.length)];
+      const nearBridge = Math.abs(p.z - bridgeZ) < 16;
+      if (!nearBridge && rand() < 0.55) continue;
+      const off = (rand() - 0.5) * 2.6;
+      const dx = streamDxDz(p.z);
+      const px = -dx;
+      const pz = 1;
+      const pl = Math.hypot(px, pz) || 1;
+      const wx = p.x + (px / pl) * off;
+      const wz = p.z + (pz / pl) * off;
+      pq.setFromEuler(new THREE.Euler(0, rand() * Math.PI * 2, 0));
+      const sc = 0.7 + rand() * 0.9;
+      ps.set(sc, 1, sc);
+      pp.set(wx, WATER_Y + 0.03 + rand() * 0.02, wz);
+      pm.compose(pp, pq, ps);
+      pads.setMatrixAt(padCount, pm);
+      pcol.set('#3e8e4e').offsetHSL(0, (rand() - 0.5) * 0.06, (rand() - 0.5) * 0.1);
+      pads.setColorAt(padCount, pcol);
+      padCount++;
+    }
+    pads.count = padCount;
+    pads.instanceMatrix.needsUpdate = true;
+    if (pads.instanceColor) pads.instanceColor.needsUpdate = true;
+    ctx.scene.add(pads);
+
+    // smooth river stones breaking the surface along the banks
+    const stoneGeo = new THREE.IcosahedronGeometry(0.5, 1);
+    const stoneMat = new THREE.MeshStandardMaterial({ color: '#8d9299', roughness: 0.95, flatShading: true });
+    const stones = new THREE.InstancedMesh(stoneGeo, stoneMat, 70);
+    stones.castShadow = true;
+    let stoneCount = 0;
+    for (let i = 0; i < 500 && stoneCount < 70; i++) {
+      const p = stream[Math.floor(rand() * stream.length)];
+      const off = (rand() < 0.5 ? -1 : 1) * (1.9 + rand() * 1.6);
+      const dx = streamDxDz(p.z);
+      const pl = Math.hypot(dx, 1) || 1;
+      const wx = p.x + (-1 / pl) * off;
+      const wz = p.z + (-dx / pl) * off;
+      pq.setFromEuler(new THREE.Euler(rand() * 0.5, rand() * Math.PI * 2, rand() * 0.5));
+      const sc = 0.35 + rand() * 0.85;
+      ps.set(sc * (0.8 + rand() * 0.4), sc * 0.55, sc * (0.8 + rand() * 0.4));
+      pp.set(wx, WATER_Y + sc * 0.18, wz);
+      pm.compose(pp, pq, ps);
+      stones.setMatrixAt(stoneCount, pm);
+      pcol.set('#8d9299').offsetHSL(0, 0, (rand() - 0.5) * 0.1);
+      stones.setColorAt(stoneCount, pcol);
+      stoneCount++;
+    }
+    stones.count = stoneCount;
+    stones.instanceMatrix.needsUpdate = true;
+    if (stones.instanceColor) stones.instanceColor.needsUpdate = true;
+    ctx.scene.add(stones);
+
     ctx.addUpdater((t, dt) => {
       const uniforms = (water.material as THREE.ShaderMaterial).uniforms;
       if (uniforms['time']) uniforms['time'].value += dt * 0.65;
@@ -272,7 +339,7 @@ export const valleyGardenWorld: WorldDefinition = {
     /* ------------------------------- grass ----------------------------------- */
 
     kit.scatterGrass(ctx.scene, {
-      count: Math.round(3200 * densityMult),
+      count: Math.round(4200 * densityMult),
       rand,
       place: () => {
         const a = rand() * Math.PI * 2;
@@ -291,7 +358,7 @@ export const valleyGardenWorld: WorldDefinition = {
 
     const placedTrees: { x: number; z: number }[] = [];
     kit.scatterBroadleaf(ctx.scene, {
-      count: Math.round(58 * (isEco ? 0.75 : 1)),
+      count: Math.round(74 * (isEco ? 0.75 : 1)),
       rand,
       minDist: 7.5,
       placed: placedTrees,
@@ -309,7 +376,7 @@ export const valleyGardenWorld: WorldDefinition = {
     });
 
     kit.scatterPines(ctx.scene, {
-      count: Math.round(105 * (isEco ? 0.72 : 1)),
+      count: Math.round(130 * (isEco ? 0.72 : 1)),
       rand,
       minDist: 6.2,
       placed: placedTrees,
@@ -328,7 +395,7 @@ export const valleyGardenWorld: WorldDefinition = {
 
     // boulders in the valley + riverbanks
     kit.scatterRocks(ctx.scene, {
-      count: Math.round(68 * (isEco ? 0.75 : 1)),
+      count: Math.round(86 * (isEco ? 0.75 : 1)),
       rand,
       place: () => {
         if (rand() < 0.35) {
@@ -380,6 +447,37 @@ export const valleyGardenWorld: WorldDefinition = {
     const castle = kit.makeCastle();
     castle.position.set(castleX, castleBaseY, castleZ);
     castle.rotation.y = 0;
+    // peaceful courtyard fountain before the castle steps
+    const fX = 20;
+    const fZ = -88;
+    const fG = new THREE.Group();
+    const stoneMatF = new THREE.MeshStandardMaterial({ color: '#cfc4b0', roughness: 0.9 });
+    const basin = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.6, 0.8, 18), stoneMatF);
+    basin.position.y = 0.4;
+    basin.castShadow = true;
+    basin.receiveShadow = true;
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.55, 1.6, 12), stoneMatF);
+    pedestal.position.y = 1.4;
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.7, 0.4, 14), stoneMatF);
+    bowl.position.y = 2.3;
+    const fWater = new THREE.Mesh(
+      new THREE.CircleGeometry(2.2, 20),
+      new THREE.MeshStandardMaterial({ color: '#4aa3d8', transparent: true, opacity: 0.85, roughness: 0.15, metalness: 0.1 }),
+    );
+    fWater.rotation.x = -Math.PI / 2;
+    fWater.position.y = 0.78;
+    const bowlWater = fWater.clone();
+    bowlWater.scale.setScalar(0.42);
+    bowlWater.position.y = 2.52;
+    fG.add(basin, pedestal, bowl, fWater, bowlWater);
+    fG.position.set(fX, ground(fX, fZ), fZ);
+    ctx.scene.add(fG);
+    ctx.addUpdater((t) => {
+      const m = fWater.material as THREE.MeshStandardMaterial;
+      m.opacity = 0.78 + Math.sin(t * 2.4) * 0.07;
+      bowlWater.position.y = 2.52 + Math.sin(t * 3.1) * 0.015;
+    });
+
     ctx.scene.add(castle);
     ctx.addUpdater((t) => kit.tickCastle(castle, t));
 
@@ -392,6 +490,125 @@ export const valleyGardenWorld: WorldDefinition = {
       portal.object.position.set(p.x, gy + 1.85, p.z);
       portal.object.rotation.y = Math.atan2(castleX - p.x, castleZ - p.z) + Math.PI;
       ctx.addCreature(portal);
+    });
+
+    /* --------------------- peaceful garden furniture ----------------------- */
+
+    // flower-covered arch at the meadow entrance — the classic fairytale gate
+    const woodMat = new THREE.MeshStandardMaterial({ color: '#8a5a33', roughness: 0.9 });
+    const archG = new THREE.Group();
+    const postGeo = new THREE.CylinderGeometry(0.14, 0.18, 3.1, 8);
+    for (const side of [-1, 1]) {
+      const post = new THREE.Mesh(postGeo, woodMat);
+      post.position.set(side * 1.7, 1.55, 0);
+      post.castShadow = true;
+      archG.add(post);
+    }
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.28, 0.3), woodMat);
+    beam.position.y = 3.2;
+    beam.castShadow = true;
+    archG.add(beam);
+    // climbing roses over the arch
+    const roseMat = new THREE.MeshStandardMaterial({ color: '#e85d9e', roughness: 0.8 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: '#4c9e4f', roughness: 1 });
+    for (let i = 0; i < 26; i++) {
+      const side = rand() < 0.5 ? -1 : 1;
+      const t = rand();
+      const bx = side * (1.7 - t * 1.4);
+      const by = 0.4 + t * 2.6 + Math.sin(t * Math.PI) * 0.35;
+      const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.09 + rand() * 0.05, 7, 5), roseMat);
+      bloom.position.set(bx + (rand() - 0.5) * 0.5, by, (rand() - 0.5) * 0.4);
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 4), leafMat);
+      leaf.scale.set(1.4, 0.4, 0.8);
+      leaf.position.set(bx + (rand() - 0.5) * 0.6, by - 0.08, (rand() - 0.5) * 0.5);
+      archG.add(bloom, leaf);
+    }
+    archG.position.set(3, ground(3, 24) , 24);
+    archG.rotation.y = Math.atan2(20 - 3, -96 - 24) + Math.PI;
+    ctx.scene.add(archG);
+
+    // benches + lanterns resting along the garden path
+    const benchSeat = new THREE.MeshStandardMaterial({ color: '#a5714a', roughness: 0.85 });
+    const benchLeg = new THREE.MeshStandardMaterial({ color: '#3a3f4a', roughness: 0.6, metalness: 0.4 });
+    const lanternGlow = new THREE.MeshBasicMaterial({ color: '#ffd98a' });
+    const benchSpots: [number, number][] = [[-2, 2], [9, -30], [-6, -58]];
+    benchSpots.forEach(([bx, bz], i) => {
+      const b = new THREE.Group();
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.09, 0.5), benchSeat);
+      seat.position.y = 0.55;
+      seat.castShadow = true;
+      const back = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.5, 0.08), benchSeat);
+      back.position.set(0, 0.95, -0.24);
+      back.rotation.x = -0.18;
+      back.castShadow = true;
+      b.add(seat, back);
+      for (const lx of [-0.7, 0.7]) {
+        const legM = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55, 0.45), benchLeg);
+        legM.position.set(lx, 0.28, 0);
+        b.add(legM);
+      }
+      b.position.set(bx, ground(bx, bz), bz);
+      b.rotation.y = (i * 2.1) % Math.PI;
+      ctx.scene.add(b);
+    });
+    const lanternSpots: [number, number][] = [[5, 14], [14, -44], [24, -80]];
+    lanternSpots.forEach(([lx, lz]) => {
+      const lg = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 2.4, 6), benchLeg);
+      pole.position.y = 1.2;
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), lanternGlow);
+      lamp.position.y = 2.5;
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.2, 6), benchLeg);
+      cap.position.y = 2.72;
+      lg.add(pole, lamp, cap);
+      lg.position.set(lx, ground(lx, lz), lz);
+      ctx.scene.add(lg);
+    });
+
+    /* ------------------------------ fairy dust ------------------------------- */
+
+    // glowing motes that drift and twinkle like fairy magic over the meadow
+    const FD = 130;
+    const fdPos = new Float32Array(FD * 3);
+    const fdCol = new Float32Array(FD * 3);
+    const fdSeed = new Float32Array(FD);
+    const fdPalette = [new THREE.Color('#ffd166'), new THREE.Color('#ff9ec4'), new THREE.Color('#9fe8ff'), new THREE.Color('#d8b4ff')];
+    for (let i = 0; i < FD; i++) {
+      fdPos[i * 3] = (rand() - 0.5) * 230;
+      fdPos[i * 3 + 1] = 0.6 + rand() * 5.5;
+      fdPos[i * 3 + 2] = (rand() - 0.5) * 230;
+      fdSeed[i] = rand() * 100;
+      const c = fdPalette[Math.floor(rand() * fdPalette.length)];
+      fdCol[i * 3] = c.r;
+      fdCol[i * 3 + 1] = c.g;
+      fdCol[i * 3 + 2] = c.b;
+    }
+    const fdGeo = new THREE.BufferGeometry();
+    fdGeo.setAttribute('position', new THREE.BufferAttribute(fdPos, 3));
+    fdGeo.setAttribute('color', new THREE.BufferAttribute(fdCol, 3));
+    const fdMat = new THREE.PointsMaterial({
+      size: 0.24,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      sizeAttenuation: true,
+    });
+    const fairyDust = new THREE.Points(fdGeo, fdMat);
+    ctx.scene.add(fairyDust);
+    ctx.addUpdater((t) => {
+      const p = fdGeo.attributes['position'] as THREE.BufferAttribute;
+      for (let i = 0; i < FD; i++) {
+        const s = fdSeed[i];
+        p.setX(i, p.getX(i) + Math.sin(t * 0.5 + s) * 0.012);
+        p.setZ(i, p.getZ(i) + Math.cos(t * 0.4 + s * 0.7) * 0.012);
+        p.setY(i, p.getY(i) + Math.sin(t * 0.8 + s * 1.3) * 0.008);
+        if (p.getY(i) > 6.5) p.setY(i, 0.5);
+        if (p.getY(i) < 0.3) p.setY(i, 6);
+      }
+      p.needsUpdate = true;
+      fdMat.opacity = 0.65 + Math.sin(t * 1.7) * 0.2;
     });
 
     /* ---------------------------------- sky ---------------------------------- */
@@ -438,10 +655,10 @@ export const valleyGardenWorld: WorldDefinition = {
     /* -------------------------------- creatures ------------------------------- */
 
     const butterflyPalette = ['#ff8fa3', '#ffd166', '#c58bf0', '#7fd8ff', '#ff9e6d', '#f7f7f7'];
-    for (let i = 0; i < Math.round(28 * (isEco ? 0.72 : 1)); i++) ctx.addCreature(kit.makeButterfly(rand, butterflyPalette));
-    for (let i = 0; i < Math.round(20 * (isEco ? 0.72 : 1)); i++) ctx.addCreature(kit.makeBee(rand));
-    for (let i = 0; i < Math.round(10 * (isEco ? 0.75 : 1)); i++) ctx.addCreature(kit.makeDragonfly(rand));
-    for (let i = 0; i < Math.round(16 * (isEco ? 0.72 : 1)); i++) ctx.addCreature(kit.makeLadybug(rand));
+    for (let i = 0; i < Math.round(36 * (isEco ? 0.72 : 1)); i++) ctx.addCreature(kit.makeButterfly(rand, butterflyPalette));
+    for (let i = 0; i < Math.round(26 * (isEco ? 0.72 : 1)); i++) ctx.addCreature(kit.makeBee(rand));
+    for (let i = 0; i < Math.round(12 * (isEco ? 0.75 : 1)); i++) ctx.addCreature(kit.makeDragonfly(rand));
+    for (let i = 0; i < Math.round(20 * (isEco ? 0.72 : 1)); i++) ctx.addCreature(kit.makeLadybug(rand));
 
     // Realistic wildlife: soaring & low-gliding birds, grazing deer/fawns, hopping rabbits, brook swans
     const birdColors = ['#4a4a55', '#7a5c48', '#5b6b8c', '#d8dee9', '#8b5e46'];

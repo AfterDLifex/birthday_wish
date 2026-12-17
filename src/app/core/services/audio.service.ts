@@ -9,6 +9,8 @@ export class AudioService {
   private playing = false;
 
   private static readonly SCALE = [261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25];
+  // gentle pentatonic lullaby notes for the peaceful ambient bed
+  private static readonly LULLABY = [261.63, 293.66, 329.63, 392, 440, 523.25, 587.33];
 
   private init(): void {
     if (this.ctx) return;
@@ -103,13 +105,26 @@ export class AudioService {
   private startAmbient(): void {
     if (this.ambientTimer) return;
     this.playing = true;
-    const step = () => {
-      const n = AudioService.SCALE[randInt(0, AudioService.SCALE.length - 1)];
-      this.tone(n, 2.6, 'sine', 0.05);
-      if (Math.random() > 0.6) this.tone(n * 2, 1.8, 'triangle', 0.022, 0.4);
+    this.resume();
+
+    // music-box celesta: gentle pentatonic phrases with a soft shimmer partial
+    const phrase = () => {
+      const base = AudioService.LULLABY[randInt(1, AudioService.LULLABY.length - 1)];
+      const notes = [base];
+      // little rising or falling motif, like a fairytale melody
+      if (Math.random() > 0.45) notes.push(base * (Math.random() > 0.5 ? 1.25 : 0.8));
+      if (Math.random() > 0.7) notes.push(base * 1.5);
+      notes.forEach((f, i) => {
+        this.tone(f, 1.9, 'sine', 0.05, i * 0.42);
+        this.tone(f * 3, 0.9, 'sine', 0.012, i * 0.42 + 0.03); // celesta shimmer
+      });
+      if (Math.random() > 0.6) {
+        // occasional warm low root under the phrase
+        this.tone(base * 0.5, 3.2, 'sine', 0.02, 0.2);
+      }
     };
-    step();
-    this.ambientTimer = setInterval(step, 1500);
+    phrase();
+    this.ambientTimer = setInterval(phrase, 2100);
   }
 
   private stopAmbient(): void {
