@@ -334,7 +334,7 @@ export function buildRealisticWater(
     waterNormals: tex.waterNormals,
     sunDirection: sunDirection.clone().normalize(),
     sunColor: 0xfff0cc,
-    waterColor: 0x165e78,
+    waterColor: 0x2e8fd0,
     distortionScale: 2.2,
     fog: true,
     alpha: 1.0,
