@@ -48,12 +48,12 @@ interface ZoneDef extends WorldZone {
 }
 
 const ZONES: ZoneDef[] = [
-  { id: 'meadow', name: 'Flower Crown Meadow', x: 0, z: 12, radius: 30, flowerMix: ['daisy', 'tulip', 'rose'], density: 420 },
-  { id: 'roses', name: 'Rose Terrace', x: -62, z: 28, radius: 26, flowerMix: ['rose', 'rose', 'lavender', 'tulip'], density: 380 },
-  { id: 'sunflowers', name: 'Sunflower Field', x: 66, z: -28, radius: 28, flowerMix: ['sunflower', 'sunflower', 'daisy'], density: 300 },
-  { id: 'brook', name: 'Brookside Bridge', x: -12, z: -34, radius: 22, flowerMix: ['daisy', 'lavender', 'tulip'], density: 260 },
-  { id: 'pines', name: 'Pine Grove', x: -8, z: 92, radius: 30, flowerMix: ['lavender', 'daisy', 'rose'], density: 240 },
-  { id: 'castle', name: "Princess's Castle", x: 20, z: -102, radius: 32, flowerMix: ['rose', 'tulip'], density: 160 },
+  { id: 'meadow', name: 'Flower Crown Meadow', x: 0, z: 12, radius: 30, flowerMix: ['daisy', 'tulip', 'rose'], density: 560 },
+  { id: 'roses', name: 'Rose Terrace', x: -62, z: 28, radius: 26, flowerMix: ['rose', 'rose', 'lavender', 'tulip'], density: 500 },
+  { id: 'sunflowers', name: 'Sunflower Field', x: 66, z: -28, radius: 28, flowerMix: ['sunflower', 'sunflower', 'daisy'], density: 400 },
+  { id: 'brook', name: 'Brookside Bridge', x: -12, z: -34, radius: 22, flowerMix: ['daisy', 'lavender', 'tulip'], density: 360 },
+  { id: 'pines', name: 'Pine Grove', x: -8, z: 92, radius: 30, flowerMix: ['lavender', 'daisy', 'rose'], density: 340 },
+  { id: 'castle', name: "Princess's Castle", x: 20, z: -102, radius: 32, flowerMix: ['rose', 'tulip'], density: 240 },
 ];
 
 /* Glowing doorways — walk into one and press E (or tap) to visit that feature. */
@@ -194,6 +194,73 @@ export const valleyGardenWorld: WorldDefinition = {
     bridge.position.set(bridgeX, bridgeBaseY, bridgeZ);
     bridge.rotation.y = Math.atan2(-bzAxis, bxAxis);
     ctx.scene.add(bridge);
+
+    /* ------------------------- river life under the bridge ------------------------ */
+
+    // lily pads floating on the brook, denser near the bridge crossing
+    const padGeo = new THREE.CircleGeometry(0.42, 10, 0.35, Math.PI * 1.85);
+    padGeo.rotateX(-Math.PI / 2);
+    const padMat = new THREE.MeshStandardMaterial({ color: '#3e8e4e', roughness: 0.9 });
+    const pads = new THREE.InstancedMesh(padGeo, padMat, 90);
+    const pm = new THREE.Matrix4();
+    const pq = new THREE.Quaternion();
+    const ps = new THREE.Vector3();
+    const pp = new THREE.Vector3();
+    const pcol = new THREE.Color();
+    let padCount = 0;
+    for (let i = 0; i < 400 && padCount < 90; i++) {
+      const p = stream[Math.floor(rand() * stream.length)];
+      const nearBridge = Math.abs(p.z - bridgeZ) < 16;
+      if (!nearBridge && rand() < 0.55) continue;
+      const off = (rand() - 0.5) * 2.6;
+      const dx = streamDxDz(p.z);
+      const px = -dx;
+      const pz = 1;
+      const pl = Math.hypot(px, pz) || 1;
+      const wx = p.x + (px / pl) * off;
+      const wz = p.z + (pz / pl) * off;
+      pq.setFromEuler(new THREE.Euler(0, rand() * Math.PI * 2, 0));
+      const sc = 0.7 + rand() * 0.9;
+      ps.set(sc, 1, sc);
+      pp.set(wx, WATER_Y + 0.03 + rand() * 0.02, wz);
+      pm.compose(pp, pq, ps);
+      pads.setMatrixAt(padCount, pm);
+      pcol.set('#3e8e4e').offsetHSL(0, (rand() - 0.5) * 0.06, (rand() - 0.5) * 0.1);
+      pads.setColorAt(padCount, pcol);
+      padCount++;
+    }
+    pads.count = padCount;
+    pads.instanceMatrix.needsUpdate = true;
+    if (pads.instanceColor) pads.instanceColor.needsUpdate = true;
+    ctx.scene.add(pads);
+
+    // smooth river stones breaking the surface along the banks
+    const stoneGeo = new THREE.IcosahedronGeometry(0.5, 1);
+    const stoneMat = new THREE.MeshStandardMaterial({ color: '#8d9299', roughness: 0.95, flatShading: true });
+    const stones = new THREE.InstancedMesh(stoneGeo, stoneMat, 70);
+    stones.castShadow = true;
+    let stoneCount = 0;
+    for (let i = 0; i < 500 && stoneCount < 70; i++) {
+      const p = stream[Math.floor(rand() * stream.length)];
+      const off = (rand() < 0.5 ? -1 : 1) * (1.9 + rand() * 1.6);
+      const dx = streamDxDz(p.z);
+      const pl = Math.hypot(dx, 1) || 1;
+      const wx = p.x + (-1 / pl) * off;
+      const wz = p.z + (-dx / pl) * off;
+      pq.setFromEuler(new THREE.Euler(rand() * 0.5, rand() * Math.PI * 2, rand() * 0.5));
+      const sc = 0.35 + rand() * 0.85;
+      ps.set(sc * (0.8 + rand() * 0.4), sc * 0.55, sc * (0.8 + rand() * 0.4));
+      pp.set(wx, WATER_Y + sc * 0.18, wz);
+      pm.compose(pp, pq, ps);
+      stones.setMatrixAt(stoneCount, pm);
+      pcol.set('#8d9299').offsetHSL(0, 0, (rand() - 0.5) * 0.1);
+      stones.setColorAt(stoneCount, pcol);
+      stoneCount++;
+    }
+    stones.count = stoneCount;
+    stones.instanceMatrix.needsUpdate = true;
+    if (stones.instanceColor) stones.instanceColor.needsUpdate = true;
+    ctx.scene.add(stones);
 
     ctx.addUpdater((t, dt) => {
       const uniforms = (water.material as THREE.ShaderMaterial).uniforms;
