@@ -32,8 +32,10 @@ export class WorldEngine {
   // player rig
   private player!: THREE.Group;
   private playerPos = new THREE.Vector3();
+  private playerVel = new THREE.Vector3();
   private playerYaw = 0;
   private targetYaw = 0;
+  private moveBlend = 0; // 0 idle → 1 full speed (drives bob + FOV)
 
   // camera rig
   private camYaw = 0.6;
@@ -479,21 +481,27 @@ export class WorldEngine {
     ix += this.joyVec.x;
     iz += this.joyVec.y;
 
-    const moving = ix !== 0 || iz !== 0;
-    if (moving) {
+    // desired velocity in world space (camera-relative)
+    const desired = this.tmpV.set(0, 0, 0);
+    if (ix !== 0 || iz !== 0) {
       const len = Math.hypot(ix, iz);
       ix /= len;
       iz /= len;
-      const sprint = this.keys.has('shift') ? SPRINT_MULT : 1;
-      // camera-relative movement
       const sin = Math.sin(this.camYaw);
       const cos = Math.cos(this.camYaw);
-      const wx = ix * cos - iz * sin;
-      const wz = ix * sin + iz * cos;
+      const sprint = this.keys.has('shift') ? SPRINT_MULT : 1;
       const speed = WALK_SPEED * sprint;
-      this.playerPos.x += wx * speed * dt;
-      this.playerPos.z += wz * speed * dt;
-      this.targetYaw = Math.atan2(wx, wz);
+      desired.set(ix * cos - iz * sin, 0, ix * sin + iz * cos).multiplyScalar(speed);
+    }
+    // accelerate / decelerate smoothly instead of snapping to full speed
+    const blend = Math.min(1, dt * (desired.lengthSq() > 0 ? 9 : 12));
+    this.playerVel.lerp(desired, blend);
+    const spd = this.playerVel.length();
+    this.moveBlend += ((spd > 0.4 ? Math.min(1, spd / WALK_SPEED) : 0) - this.moveBlend) * Math.min(1, dt * 8);
+
+    if (spd > 0.15) {
+      this.playerPos.addScaledVector(this.playerVel, dt);
+      this.targetYaw = Math.atan2(this.playerVel.x, this.playerVel.z);
     }
 
     // clamp to bounds
@@ -505,12 +513,14 @@ export class WorldEngine {
     let dy = this.targetYaw - this.playerYaw;
     while (dy > Math.PI) dy -= Math.PI * 2;
     while (dy < -Math.PI) dy += Math.PI * 2;
-    this.playerYaw += dy * Math.min(1, dt * 10);
+    this.playerYaw += dy * Math.min(1, dt * (4 + this.moveBlend * 10));
     this.player.rotation.y = this.playerYaw;
 
-    // little bob while walking
-    const bob = moving ? Math.sin(this.clock.elapsedTime * 11) * 0.05 : 0;
-    this.player.position.set(this.playerPos.x, this.playerPos.y + bob, this.playerPos.z);
+    // subtle body bob + lean while walking
+    const t = this.clock.elapsedTime;
+    const bob = Math.sin(t * 10.5) * 0.045 * this.moveBlend;
+    this.player.position.set(this.playerPos.x, this.playerPos.y + Math.abs(bob), this.playerPos.z);
+    this.player.rotation.x = this.moveBlend * 0.08;
   }
 
   private updateCamera(dt: number): void {
@@ -526,9 +536,10 @@ export class WorldEngine {
     }
 
     const cp = Math.cos(this.camPitch);
+    const bobY = Math.sin(this.clock.elapsedTime * 10.5) * 0.06 * this.moveBlend;
     const off = this.tmpV.set(
       Math.sin(this.camYaw) * cp * this.camDist,
-      Math.sin(this.camPitch) * this.camDist + 1.2,
+      Math.sin(this.camPitch) * this.camDist + 1.2 + bobY,
       Math.cos(this.camYaw) * cp * this.camDist,
     );
     const desired = this.tmpV2.copy(this.playerPos).add(off);
@@ -539,6 +550,13 @@ export class WorldEngine {
     this.tmpV.copy(this.playerPos);
     this.tmpV.y += 1.1;
     this.camera.lookAt(this.tmpV);
+
+    // subtle FOV kick with speed for a sense of motion
+    const targetFov = 58 + this.moveBlend * 7;
+    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+      this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 6);
+      this.camera.updateProjectionMatrix();
+    }
   }
 
   private updateZones(): void {

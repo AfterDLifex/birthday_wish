@@ -104,17 +104,25 @@ export const valleyGardenWorld: WorldDefinition = {
 
     /* --------------------------------- brook --------------------------------- */
 
-    const water = kit.buildWaterRibbon(stream.filter((_, i) => i % 1 === 0), WATER_Y, 3.4, '#3f9fd8');
+    const water = kit.buildWaterRibbon(stream, WATER_Y, 3.4, '#3f9fd8');
     ctx.scene.add(water);
     const waterSpots = stream
       .filter((_, i) => i % 3 === 0)
       .map((p) => new THREE.Vector3(p.x, WATER_Y + 0.15, p.z));
     ctx.addWaterSpots(waterSpots);
 
-    ctx.addUpdater((_t, dt) => {
+    // gentle flowing shimmer on the brook surface
+    const waterPos = water.geometry.attributes['position'] as THREE.BufferAttribute;
+    const waterBase = new Float32Array(waterPos.array as Float32Array);
+    ctx.addUpdater((t) => {
       const m = water.material as THREE.MeshStandardMaterial;
-      m.opacity = 0.72 + Math.sin(_t * 1.8) * 0.06;
-      void dt;
+      m.opacity = 0.72 + Math.sin(t * 1.8) * 0.06;
+      for (let i = 0; i < waterPos.count; i++) {
+        const x = waterBase[i * 3];
+        const z = waterBase[i * 3 + 2];
+        waterPos.setY(i, WATER_Y + Math.sin(t * 2.2 + x * 0.9 + z * 0.6) * 0.05);
+      }
+      waterPos.needsUpdate = true;
     });
 
     /* -------------------------------- flowers -------------------------------- */
@@ -249,9 +257,14 @@ export const valleyGardenWorld: WorldDefinition = {
       });
     });
 
-    const pollen = kit.makePollen(320, 190, rand);
+    const pollen = kit.makePollen(rand, { count: 320, area: 190, color: '#fff3c4', size: 0.13, opacity: 0.65 });
     ctx.scene.add(pollen.points);
-    ctx.addUpdater((_t) => pollen.tick(_t));
+    ctx.addUpdater((t, dt) => pollen.tick(t, dt));
+
+    // petals drifting down from the flowers
+    const petals = kit.makePollen(rand, { count: 140, area: 170, color: '#ffb3c7', size: 0.17, opacity: 0.55, fall: true });
+    ctx.scene.add(petals.points);
+    ctx.addUpdater((t, dt) => petals.tick(t, dt));
 
     /* -------------------------------- creatures ------------------------------- */
 
