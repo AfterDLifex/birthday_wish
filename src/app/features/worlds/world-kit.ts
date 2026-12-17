@@ -1,6 +1,31 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { SimplexNoise } from 'three/addons/math/SimplexNoise.js';
+import { Water } from 'three/addons/objects/Water.js';
 import type { Creature, CreatureContext } from './world.models';
+import { getWorldTextures, SHARED_TEXTURES } from './world-textures';
+
+export {
+  makeCastle,
+  tickCastle,
+  makeStoneBridge,
+  makePortal,
+  makeWanderer,
+  makeCloud,
+  makeSunGlow,
+} from './world-landmarks';
+
+export interface WorldEnvUniforms {
+  time: { value: number };
+  playerPos: { value: THREE.Vector3 };
+}
+
+export function createEnvUniforms(): WorldEnvUniforms {
+  return {
+    time: { value: 0 },
+    playerPos: { value: new THREE.Vector3(0, 0, 12) },
+  };
+}
 
 /* ---------------------------------- random ---------------------------------- */
 
@@ -15,37 +40,16 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
-/* ------------------------------- value noise -------------------------------- */
+/* ------------------------------- simplex noise ------------------------------- */
 
-function hash2(x: number, y: number): number {
-  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-  return s - Math.floor(s);
-}
-
-function smooth(t: number): number {
-  return t * t * (3 - 2 * t);
-}
-
-/** Smooth 2D value noise in roughly [-1, 1]. */
+/** Smooth 2D simplex noise in [-1, 1]. */
 export function makeNoise2D(seed = 1): (x: number, y: number) => number {
-  const ox = seed * 17.31;
-  const oy = seed * 91.7;
-  return (x, y) => {
-    const xi = Math.floor(x);
-    const yi = Math.floor(y);
-    const xf = x - xi;
-    const yf = y - yi;
-    const u = smooth(xf);
-    const v = smooth(yf);
-    const a = hash2(xi + ox, yi + oy);
-    const b = hash2(xi + 1 + ox, yi + oy);
-    const c = hash2(xi + ox, yi + 1 + oy);
-    const d = hash2(xi + 1 + ox, yi + 1 + oy);
-    return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 2 - 1;
-  };
+  const rand = mulberry32(seed * 48271 + 17);
+  const simplex = new SimplexNoise({ random: rand });
+  return (x, y) => simplex.noise(x, y);
 }
 
-/** Fractal brownian motion — layered noise for natural terrain. */
+/** Fractal brownian motion — layered simplex noise for natural terrain. */
 export function makeFbm(seed = 1, octaves = 4): (x: number, y: number) => number {
   const n = makeNoise2D(seed);
   return (x, y) => {
@@ -60,6 +64,28 @@ export function makeFbm(seed = 1, octaves = 4): (x: number, y: number) => number
       freq *= 2.03;
     }
     return sum / norm;
+  };
+}
+
+/** Ridged multifractal noise in [0, 1] — sharp alpine peaks & granite ridges. */
+export function makeRidgedFbm(seed = 1, octaves = 5): (x: number, y: number) => number {
+  const n = makeNoise2D(seed);
+  return (x, y) => {
+    let amp = 0.5;
+    let freq = 1;
+    let sum = 0;
+    let weight = 1;
+    let norm = 0;
+    for (let i = 0; i < octaves; i++) {
+      let signal = 1 - Math.abs(n(x * freq, y * freq));
+      signal = signal * signal * weight;
+      weight = Math.max(0, Math.min(1, signal * 1.8));
+      sum += signal * amp;
+      norm += amp;
+      amp *= 0.5;
+      freq *= 2.12;
+    }
+    return sum / (norm || 1);
   };
 }
 
@@ -80,56 +106,143 @@ export interface TerrainOptions {
   meadowNoise?: (x: number, z: number) => number;
 }
 
-/** Builds a heightfield mesh with vertex colors (meadow → rock → snow). */
+/**
+ * Builds a photorealistic heightfield mesh with slope-aware biome vertex coloring
+ * and world-space multi-scale PBR grass / granite rock / alpine snow splatting.
+ */
 export function buildTerrain(opts: TerrainOptions): THREE.Mesh {
   const geo = new THREE.PlaneGeometry(opts.size, opts.size, opts.segments, opts.segments);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes['position'] as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    pos.setY(i, opts.heightAt(pos.getX(i), pos.getZ(i)));
+  }
+  geo.computeVertexNormals();
+
+  // Tile terrain UV every ~6m so grass/earth normal map stays crisp at human scale
+  const uv = geo.attributes['uv'] as THREE.BufferAttribute;
+  const uvScale = opts.size / 6;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, uv.getX(i) * uvScale, uv.getY(i) * uvScale);
+  }
+
+  const norm = geo.attributes['normal'] as THREE.BufferAttribute;
   const colors = new Float32Array(pos.count * 3);
   const cLow = new THREE.Color(opts.lowColor);
+  const cDry = new THREE.Color('#7c9a55');
   const cHigh = new THREE.Color(opts.highColor);
-  const cRock = cLow.clone().lerp(cHigh, 0.45);
-  const cSnow = new THREE.Color('#eef3f8');
-  const rockStart = opts.rockStart ?? 14;
-  const snowStart = opts.snowStart ?? 42;
+  const cRock = new THREE.Color('#6f747d');
+  const cSnow = new THREE.Color('#f4f7fb');
+  const rockStart = opts.rockStart ?? 15;
+  const snowStart = opts.snowStart ?? 40;
   const tmp = new THREE.Color();
+
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
+    const y = pos.getY(i);
     const z = pos.getZ(i);
-    const h = opts.heightAt(x, z);
-    pos.setY(i, h);
-    const t = Math.min(Math.max((h - rockStart) / (snowStart - rockStart), 0), 1);
-    if (h < rockStart) tmp.copy(cLow);
-    else if (h < snowStart) tmp.copy(cRock).lerp(cHigh, t * 0.6);
-    else tmp.copy(cHigh).lerp(cSnow, Math.min((h - snowStart) / 18, 1));
-    if (opts.meadowNoise) {
-      const m = opts.meadowNoise(x * 0.05, z * 0.05);
-      tmp.offsetHSL(0, 0, m * 0.035);
-    }
+    const slopeY = norm.getY(i); // 1 = flat, 0 = vertical cliff
+    const nVal = opts.meadowNoise ? opts.meadowNoise(x * 0.04, z * 0.04) : 0;
+
+    // cliff exposure on steep slopes even at mid elevation
+    const cliffBlend = THREE.MathUtils.smoothstep(0.84 - slopeY, 0.02, 0.24);
+    const altRock = THREE.MathUtils.smoothstep(y + nVal * 3.5, rockStart - 2, rockStart + 12);
+    const snowCap = THREE.MathUtils.smoothstep(y + nVal * 4, snowStart - 4, snowStart + 16) * THREE.MathUtils.smoothstep(slopeY, 0.45, 0.78);
+
+    tmp.copy(cLow).lerp(cDry, Math.max(0, nVal * 0.55 + 0.2));
+    tmp.lerp(cRock, Math.max(cliffBlend * 0.9, altRock * 0.85));
+    tmp.lerp(cHigh, altRock * 0.35 * (1 - snowCap));
+    tmp.lerp(cSnow, snowCap);
+
     colors[i * 3] = tmp.r;
     colors[i * 3 + 1] = tmp.g;
     colors[i * 3 + 2] = tmp.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
+
+  const tex = getWorldTextures();
+  const mat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.92,
+    metalness: 0,
+    normalMap: tex.grass.normalMap,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+  });
+
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms['uGrassMap'] = { value: tex.grass.map };
+    shader.uniforms['uRockMap'] = { value: tex.rock.map };
+    shader.uniforms['uSnowMap'] = { value: tex.snow.map };
+    shader.uniforms['uRockStart'] = { value: rockStart };
+    shader.uniforms['uSnowStart'] = { value: snowStart };
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vTerrainWorldPos;
+        varying vec3 vTerrainWorldNormal;`,
+      )
+      .replace(
+        '#include <worldpos_vertex>',
+        `#include <worldpos_vertex>
+        vTerrainWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        vTerrainWorldNormal = normalize(mat3(modelMatrix) * objectNormal);`,
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform sampler2D uGrassMap;
+        uniform sampler2D uRockMap;
+        uniform sampler2D uSnowMap;
+        uniform float uRockStart;
+        uniform float uSnowStart;
+        varying vec3 vTerrainWorldPos;
+        varying vec3 vTerrainWorldNormal;`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        vec2 uvMicro = vTerrainWorldPos.xz * 0.16;
+        vec2 uvMacro = vTerrainWorldPos.xz * 0.037;
+        vec3 gTex = mix(texture2D(uGrassMap, uvMicro).rgb, texture2D(uGrassMap, uvMacro).rgb, 0.4);
+        vec3 rTex = mix(texture2D(uRockMap, uvMicro * 0.8).rgb, texture2D(uRockMap, uvMacro * 0.9).rgb, 0.45);
+        vec3 sTex = texture2D(uSnowMap, uvMicro * 0.7).rgb;
+
+        float slopeRock = smoothstep(0.84, 0.62, vTerrainWorldNormal.y);
+        float altRock = smoothstep(uRockStart - 2.0, uRockStart + 12.0, vTerrainWorldPos.y);
+        float rockMask = clamp(max(slopeRock, altRock), 0.0, 1.0);
+        float snowMask = smoothstep(uSnowStart - 4.0, uSnowStart + 14.0, vTerrainWorldPos.y) * smoothstep(0.45, 0.78, vTerrainWorldNormal.y);
+
+        vec3 detail = mix(gTex * 1.15, rTex * 1.12, rockMask);
+        detail = mix(detail, sTex * 1.05, snowMask);
+        diffuseColor.rgb *= mix(vec3(1.0), detail, 0.58);`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        float snowRough = smoothstep(uSnowStart, uSnowStart + 14.0, vTerrainWorldPos.y) * smoothstep(0.5, 0.8, vTerrainWorldNormal.y);
+        roughnessFactor = mix(roughnessFactor, 0.58, snowRough);`,
+      );
+  };
+  mat.customProgramCacheKey = () => 'terrain-triband-v1';
+
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   return mesh;
 }
 
-/** A flat ribbon of water following a polyline (streams, ponds, moats…). */
-export function buildWaterRibbon(
-  points: readonly { x: number; z: number }[],
-  y: number,
-  width: number,
-  color: THREE.ColorRepresentation = '#3f9fd8',
-): THREE.Mesh {
+function buildRibbonGeometry(points: readonly { x: number; z: number }[], y: number, width: number): THREE.BufferGeometry {
   const verts: number[] = [];
+  const uvs: number[] = [];
   const idx: number[] = [];
   const half = width / 2;
+  let distAcc = 0;
   for (let i = 0; i < points.length; i++) {
     const p = points[i];
+    if (i > 0) distAcc += Math.hypot(p.x - points[i - 1].x, p.z - points[i - 1].z);
     const q = points[Math.min(i + 1, points.length - 1)];
     const o = points[Math.max(i - 1, 0)];
     let dx = q.x - o.x;
@@ -137,10 +250,10 @@ export function buildWaterRibbon(
     const len = Math.hypot(dx, dz) || 1;
     dx /= len;
     dz /= len;
-    // perpendicular
     const px = -dz;
     const pz = dx;
     verts.push(p.x + px * half, y, p.z + pz * half, p.x - px * half, y, p.z - pz * half);
+    uvs.push(0, distAcc * 0.25, 1, distAcc * 0.25);
     if (i > 0) {
       const a = (i - 1) * 2;
       idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
@@ -148,8 +261,20 @@ export function buildWaterRibbon(
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(idx);
   geo.computeVertexNormals();
+  return geo;
+}
+
+/** A contoured terrain-following ribbon (stone/cobble paths or fallback water). */
+export function buildWaterRibbon(
+  points: readonly { x: number; z: number }[],
+  y: number,
+  width: number,
+  color: THREE.ColorRepresentation = '#3f9fd8',
+): THREE.Mesh {
+  const geo = buildRibbonGeometry(points, y, width);
   const mat = new THREE.MeshStandardMaterial({
     color,
     transparent: true,
@@ -162,6 +287,63 @@ export function buildWaterRibbon(
   return mesh;
 }
 
+/** Builds a cobble/flagstone garden path mesh draped seamlessly over terrain. */
+export function buildCobblePath(
+  points: readonly { x: number; z: number }[],
+  width: number,
+  groundAt: (x: number, z: number) => number,
+): THREE.Mesh {
+  const tex = getWorldTextures();
+  const geo = buildRibbonGeometry(points, 0, width);
+  const pos = geo.attributes['position'] as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    pos.setY(i, groundAt(pos.getX(i), pos.getZ(i)) + 0.055);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({
+    color: '#e6d8c3',
+    map: tex.cobble.map,
+    normalMap: tex.cobble.normalMap,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: tex.cobble.roughnessMap,
+    roughness: 0.88,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/**
+ * Real-time planar-reflective, normal-mapped Water surface for the mountain brook.
+ * Rotates geometry into XY so Water.js's (0,0,1) mirror plane aligns with world +Y.
+ */
+export function buildRealisticWater(
+  points: readonly { x: number; z: number }[],
+  y: number,
+  width: number,
+  sunDirection: THREE.Vector3,
+  res = 512,
+): Water {
+  const geo = buildRibbonGeometry(points, 0, width);
+  geo.rotateX(Math.PI / 2);
+  const tex = getWorldTextures();
+  const water = new Water(geo, {
+    textureWidth: res,
+    textureHeight: res,
+    waterNormals: tex.waterNormals,
+    sunDirection: sunDirection.clone().normalize(),
+    sunColor: 0xfff0cc,
+    waterColor: 0x165e78,
+    distortionScale: 2.2,
+    fog: true,
+    alpha: 1.0,
+  });
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = y;
+  return water;
+}
+
 /* --------------------------------- flowers ---------------------------------- */
 
 export type FlowerStyle = 'ring' | 'cup' | 'spike' | 'disc';
@@ -169,7 +351,6 @@ export type FlowerStyle = 'ring' | 'cup' | 'spike' | 'disc';
 export interface FlowerType {
   id: string;
   style: FlowerStyle;
-  /** Petal colors — one picked per flower for variety. */
   petalColors: string[];
   centerColor: string;
   petalCount: number;
@@ -181,22 +362,16 @@ export interface FlowerType {
 }
 
 export const FLOWER_TYPES: FlowerType[] = [
-  { id: 'rose', style: 'cup', petalColors: ['#d6336c', '#c2255c', '#e85d9e', '#a61e4d'], centerColor: '#8a5a2b', petalCount: 9, petalLength: 0.2, petalWidth: 0.13, headSize: 0.18, stemHeight: [0.55, 0.85] },
-  { id: 'daisy', style: 'ring', petalColors: ['#ffffff', '#fff8ec', '#ffeef4'], centerColor: '#f5a623', petalCount: 16, petalLength: 0.24, petalWidth: 0.055, headSize: 0.11, stemHeight: [0.4, 0.65] },
-  { id: 'lavender', style: 'spike', petalColors: ['#7c5cbf', '#8a63d2', '#6a4bb0', '#9b7ede'], centerColor: '#4e7a3a', petalCount: 0, petalLength: 0, petalWidth: 0, headSize: 0.16, stemHeight: [0.6, 0.95] },
-  { id: 'tulip', style: 'cup', petalColors: ['#ff7a59', '#ff9e6d', '#e85d9e', '#ffd166', '#ff5d8f'], centerColor: '#fff3d6', petalCount: 6, petalLength: 0.19, petalWidth: 0.13, headSize: 0.16, stemHeight: [0.45, 0.7] },
-  { id: 'sunflower', style: 'disc', petalColors: ['#ffcf3f', '#ffc93c', '#ffb52e'], centerColor: '#5d3a1e', petalCount: 18, petalLength: 0.3, petalWidth: 0.05, headSize: 0.17, stemHeight: [1.1, 1.7] },
+  { id: 'rose', style: 'cup', petalColors: ['#d6336c', '#c2255c', '#e85d9e', '#a61e4d', '#f284b6'], centerColor: '#8a5a2b', petalCount: 9, petalLength: 0.21, petalWidth: 0.145, headSize: 0.18, stemHeight: [0.55, 0.88] },
+  { id: 'daisy', style: 'ring', petalColors: ['#ffffff', '#fff8ec', '#ffeef4'], centerColor: '#f5a623', petalCount: 18, petalLength: 0.24, petalWidth: 0.052, headSize: 0.11, stemHeight: [0.38, 0.65] },
+  { id: 'lavender', style: 'spike', petalColors: ['#7c5cbf', '#8a63d2', '#6a4bb0', '#9b7ede'], centerColor: '#4e7a3a', petalCount: 22, petalLength: 0.06, petalWidth: 0.045, headSize: 0.16, stemHeight: [0.58, 0.95] },
+  { id: 'tulip', style: 'cup', petalColors: ['#ff7a59', '#ff9e6d', '#e85d9e', '#ffd166', '#ff5d8f'], centerColor: '#fff3d6', petalCount: 6, petalLength: 0.21, petalWidth: 0.14, headSize: 0.16, stemHeight: [0.45, 0.72] },
+  { id: 'sunflower', style: 'disc', petalColors: ['#ffcf3f', '#ffc93c', '#ffb52e'], centerColor: '#4a2b13', petalCount: 22, petalLength: 0.31, petalWidth: 0.055, headSize: 0.18, stemHeight: [1.1, 1.75] },
 ];
 
 /**
- * Builds the petal/head geometry for a flower type.
- * Returns null petals for styles that don't need them (none currently —
- * every style produces a head mesh; spike uses an ellipsoid).
- */
-/**
- * A single realistic petal: tapered toward the tip, cupped across its width,
- * gently arched along its length. Vertex colors bake a root→tip lightening
- * gradient so instance tinting still works on top.
+ * Single sculpted botanical petal: tapered tip, cupped cross-section, gentle midrib arch,
+ * and baked root-to-tip gradient so instance tinting preserves natural shading.
  */
 function petalGeometry(len: number, wid: number, curl: number): THREE.BufferGeometry {
   const NU = 8;
@@ -207,18 +382,15 @@ function petalGeometry(len: number, wid: number, curl: number): THREE.BufferGeom
   const index: number[] = [];
   for (let iu = 0; iu <= NU; iu++) {
     const u = iu / NU;
-    // width profile: fat middle, pointed tip, narrower base
     const halfW = wid * Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(u * 1.12, 1))), 0.72) * (1 - u * 0.12);
     for (let iv = 0; iv <= NV; iv++) {
-      const v = (iv / NV) * 2 - 1; // -1..1 across the petal
+      const v = (iv / NV) * 2 - 1;
       const x = v * halfW;
       const y = u * len;
-      // cup: edges curl toward the viewer, midrib stays flat; arch along length
       const z = curl * len * (v * v * 0.55 + Math.sin(u * Math.PI) * 0.18) + u * u * len * curl * 0.35;
       positions.push(x, y, z);
       uvs.push(iv / NV, u);
-      // gradient: deeper at the root, lighter toward the tip
-      const shade = 0.68 + u * 0.42;
+      const shade = 0.65 + u * 0.45;
       colors.push(shade, shade, shade * 1.02);
     }
   }
@@ -238,7 +410,6 @@ function petalGeometry(len: number, wid: number, curl: number): THREE.BufferGeom
   return geo;
 }
 
-/** Fills a geometry's color attribute with a single color (for merged parts). */
 function paintGeometry(geo: THREE.BufferGeometry, color: THREE.Color): void {
   const n = geo.attributes['position'].count;
   const arr = new Float32Array(n * 3);
@@ -250,15 +421,22 @@ function paintGeometry(geo: THREE.BufferGeometry, color: THREE.Color): void {
   geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
 }
 
+function mergeAll(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const parts = geos.map((g) => (g.index ? g.toNonIndexed() : g));
+  const merged = mergeGeometries(parts);
+  parts.forEach((p) => p.dispose());
+  geos.forEach((g) => g.dispose());
+  return merged!;
+}
+
 function flowerHeadParts(type: FlowerType, rand: () => number): { petals: THREE.BufferGeometry; center: THREE.BufferGeometry } {
   const R = type.headSize;
   const parts: THREE.BufferGeometry[] = [];
 
   const addPetal = (angle: number, tilt: number, ringR: number, len: number, wid: number, curl: number, yBase = 0) => {
     const petal = petalGeometry(len, wid, curl);
-    // organic jitter — no two petals sit at a perfect angle
     const ja = angle + (rand() - 0.5) * 0.14;
-    const jt = tilt + (rand() - 0.5) * 0.18;
+    const jt = tilt + (rand() - 0.5) * 0.16;
     petal.rotateX(-Math.PI / 2 + jt);
     petal.rotateY(ja);
     petal.translate(Math.cos(ja) * ringR, yBase + len * 0.35, Math.sin(ja) * ringR);
@@ -266,73 +444,85 @@ function flowerHeadParts(type: FlowerType, rand: () => number): { petals: THREE.
   };
 
   if (type.style === 'spike') {
-    // lavender: an upright ellipsoid spike of florets
-    const spike = new THREE.SphereGeometry(1, 8, 10);
-    spike.scale(R * 0.62, R * 1.9, R * 0.62);
-    spike.translate(0, R * 1.15, 0);
-    paintGeometry(spike, new THREE.Color('#ffffff'));
-    parts.push(spike);
-    const tip = new THREE.SphereGeometry(R * 0.5, 7, 6);
-    tip.scale(1, 1.5, 1);
-    tip.translate(0, R * 2.1, 0);
-    paintGeometry(tip, new THREE.Color('#ffffff'));
-    parts.push(tip);
+    // True whorled lavender spike: 22 clustered florets spiraling up the stem
+    const count = 22;
+    const golden = 2.39996;
+    for (let i = 0; i < count; i++) {
+      const t = i / (count - 1);
+      const ang = i * golden;
+      const rad = R * (0.34 - t * 0.16);
+      const floret = new THREE.SphereGeometry(R * (0.24 - t * 0.08), 6, 5);
+      floret.scale(0.8, 1.35, 0.8);
+      floret.rotateZ(0.35);
+      floret.rotateY(ang);
+      floret.translate(Math.cos(ang) * rad, R * 0.25 + t * R * 2.1, Math.sin(ang) * rad);
+      const shade = 0.78 + t * 0.28;
+      paintGeometry(floret, new THREE.Color(shade, shade, shade));
+      parts.push(floret);
+    }
   } else {
     const ringR = R * 0.5;
     if (type.style === 'ring') {
-      // daisy: single airy ring of thin petals, slightly lifted
       for (let i = 0; i < type.petalCount; i++) {
         const a = (i / type.petalCount) * Math.PI * 2;
-        addPetal(a, 1.12, ringR * 0.4, type.petalLength, type.petalWidth * 0.55, 0.5);
+        addPetal(a, 1.12, ringR * 0.4, type.petalLength, type.petalWidth * 0.56, 0.48);
       }
     } else if (type.style === 'cup') {
-      // rose/tulip: outer ring flaring out + inner ring cupping upward
+      // Three lush concentric whorls for roses/tulips
       for (let i = 0; i < type.petalCount; i++) {
         const a = (i / type.petalCount) * Math.PI * 2;
-        addPetal(a, 0.62, ringR * 0.5, type.petalLength, type.petalWidth, 0.9);
+        addPetal(a, 0.68, ringR * 0.52, type.petalLength, type.petalWidth, 0.88);
       }
-      const inner = Math.max(5, Math.round(type.petalCount * 0.66));
-      for (let i = 0; i < inner; i++) {
-        const a = ((i + 0.5) / inner) * Math.PI * 2;
-        addPetal(a, 0.3, ringR * 0.3, type.petalLength * 0.6, type.petalWidth * 0.85, 1.1);
+      const mid = Math.max(5, Math.round(type.petalCount * 0.72));
+      for (let i = 0; i < mid; i++) {
+        const a = ((i + 0.5) / mid) * Math.PI * 2;
+        addPetal(a, 0.36, ringR * 0.34, type.petalLength * 0.74, type.petalWidth * 0.88, 1.05, 0.015);
+      }
+      if (type.id === 'rose') {
+        for (let i = 0; i < 4; i++) {
+          const a = ((i + 0.25) / 4) * Math.PI * 2;
+          addPetal(a, 0.14, ringR * 0.16, type.petalLength * 0.5, type.petalWidth * 0.75, 1.25, 0.03);
+        }
       }
     } else {
-      // disc (sunflower): many narrow petals around a big center
+      // Sunflower: double overlapping ring of ray petals
       for (let i = 0; i < type.petalCount; i++) {
         const a = (i / type.petalCount) * Math.PI * 2;
-        addPetal(a, 1.18, ringR * 0.45, type.petalLength, type.petalWidth * 0.55, 0.45);
+        addPetal(a, 1.18, ringR * 0.5, type.petalLength, type.petalWidth * 0.58, 0.4);
+      }
+      for (let i = 0; i < type.petalCount; i++) {
+        const a = ((i + 0.5) / type.petalCount) * Math.PI * 2;
+        addPetal(a, 1.08, ringR * 0.46, type.petalLength * 0.9, type.petalWidth * 0.52, 0.48, 0.012);
       }
     }
   }
 
   const petals = mergeAll(parts);
 
-  // center / disc — baked colors so sepals can be green while the heart keeps centerColor
+  // center / disc + calyx sepals
   const centerParts: THREE.BufferGeometry[] = [];
   let heart: THREE.BufferGeometry;
   if (type.style === 'disc') {
-    heart = new THREE.CylinderGeometry(R * 0.62, R * 0.66, R * 0.22, 12);
+    heart = new THREE.CylinderGeometry(R * 0.65, R * 0.68, R * 0.22, 16);
     heart.translate(0, R * 0.35, 0);
   } else if (type.style === 'spike') {
-    heart = new THREE.SphereGeometry(R * 0.42, 8, 6);
-    heart.scale(1, 0.7, 1);
-    heart.translate(0, R * 0.18, 0);
+    heart = new THREE.SphereGeometry(R * 0.25, 8, 6);
+    heart.translate(0, R * 0.16, 0);
   } else {
-    heart = new THREE.SphereGeometry(R * 0.55, 9, 7);
+    heart = new THREE.SphereGeometry(R * 0.55, 10, 8);
     heart.scale(1, 0.55, 1);
     heart.translate(0, R * 0.3, 0);
   }
   paintGeometry(heart, new THREE.Color(type.centerColor));
   centerParts.push(heart);
 
-  // green sepal star cupping the head — the detail that sells "real flower"
-  const sepalColor = new THREE.Color('#3f8f4f');
+  const sepalColor = new THREE.Color('#3b8648');
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2 + 0.3;
     const sepal = new THREE.ConeGeometry(R * 0.16, R * 0.55, 5);
     sepal.rotateX(Math.PI * 0.62);
     sepal.rotateY(a);
-    sepal.translate(Math.cos(a) * R * 0.3, -R * 0.12, Math.sin(a) * R * 0.3);
+    sepal.translate(Math.cos(a) * R * 0.3, -R * 0.1, Math.sin(a) * R * 0.3);
     paintGeometry(sepal, sepalColor);
     centerParts.push(sepal);
   }
@@ -341,8 +531,73 @@ function flowerHeadParts(type: FlowerType, rand: () => number): { petals: THREE.
   return { petals, center };
 }
 
+/** Injects GPU wind sway + interactive proximity blooming into flower & grass materials. */
+function injectWindAndBloom(mat: THREE.Material, env: WorldEnvUniforms, mode: 'flowerHead' | 'stem' | 'grass'): void {
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms['uTime'] = env.time;
+    shader.uniforms['uPlayerPos'] = env.playerPos;
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uTime;
+        uniform vec3 uPlayerPos;
+        varying float vBloomGlow;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vec3 instPos = vec3(0.0);
+        #ifdef USE_INSTANCING
+          instPos = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        #endif
+        float distP = length(instPos.xz - uPlayerPos.xz);
+        float nearBloom = 1.0 - smoothstep(1.5, 6.8, distP);
+        vBloomGlow = nearBloom;
+        float phase = instPos.x * 0.37 + instPos.z * 0.53;
+        float gust = sin(uTime * 1.65 + phase) + 0.45 * sin(uTime * 2.9 + instPos.x * 0.8);
+        ${
+          mode === 'flowerHead'
+            ? `
+            float breathe = 1.0 + 0.06 * sin(uTime * 1.35 + phase) + nearBloom * 0.22;
+            transformed.xz *= breathe;
+            transformed.y += nearBloom * 0.045;
+            transformed.x += gust * 0.025;
+            transformed.z += cos(uTime * 1.4 + phase) * 0.02;
+            `
+            : mode === 'stem'
+            ? `
+            float hFactor = clamp(position.y, 0.0, 1.0);
+            transformed.x += gust * 0.032 * hFactor * hFactor;
+            transformed.z += cos(uTime * 1.4 + phase) * 0.022 * hFactor * hFactor;
+            `
+            : `
+            float bend = clamp(position.y / 0.55, 0.0, 1.0);
+            transformed.x += gust * 0.095 * bend * bend;
+            transformed.z += cos(uTime * 1.45 + phase * 1.2) * 0.055 * bend * bend;
+            `
+        }`,
+      );
+
+    if (mode === 'flowerHead') {
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          varying float vBloomGlow;`,
+        )
+        .replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+          totalEmissiveRadiance += diffuseColor.rgb * (0.12 + vBloomGlow * 0.32);`,
+        );
+    }
+  };
+  mat.customProgramCacheKey = () => `wind-bloom-${mode}-v1`;
+}
+
 export interface ScatterResult {
-  /** World-space positions of flower heads — creature anchors. */
   headPositions: THREE.Vector3[];
   count: number;
 }
@@ -351,29 +606,57 @@ export interface ScatterFlowersOptions {
   type: FlowerType;
   count: number;
   rand: () => number;
-  /** Position sampler — return false to skip a candidate spot. */
   place: () => { x: number; z: number } | null;
   groundAt: (x: number, z: number) => number;
-  /** Extra scale multiplier range. */
   scale?: [number, number];
+  envUniforms?: WorldEnvUniforms;
 }
 
-/** Instanced flowers of one type — stem + petals + center as separate meshes. */
+/** Instanced botanical flowers with petal veining, velvet sheen, wind sway, and blooming. */
 export function scatterFlowers(scene: THREE.Scene, opts: ScatterFlowersOptions): ScatterResult {
+  const tex = getWorldTextures();
   const { petals: petalGeo, center: centerGeo } = flowerHeadParts(opts.type, opts.rand);
-  const stemGeo = new THREE.CylinderGeometry(0.022, 0.042, 1, 5);
+  const stemGeo = new THREE.CylinderGeometry(0.02, 0.042, 1, 6);
   stemGeo.translate(0, 0.5, 0);
-  // a small leaf partway up the stem
-  const leafGeo = new THREE.SphereGeometry(0.09, 6, 5);
-  leafGeo.scale(1.8, 0.25, 0.7);
+  const leafGeo = new THREE.SphereGeometry(0.095, 7, 5);
+  leafGeo.scale(1.85, 0.22, 0.75);
 
-  const petalMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0 });
-  const centerMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
-  const stemMat = new THREE.MeshStandardMaterial({
-    color: opts.type.stemColor ?? '#3e8e4e',
-    roughness: 1,
+  const petalMat = new THREE.MeshPhysicalMaterial({
+    vertexColors: true,
+    map: opts.type.style === 'spike' ? undefined : tex.petal.map,
+    normalMap: opts.type.style === 'spike' ? undefined : tex.petal.normalMap,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughness: 0.58,
+    metalness: 0,
+    sheen: 0.85,
+    sheenRoughness: 0.5,
+    sheenColor: new THREE.Color('#fff4f8'),
+    side: THREE.DoubleSide,
   });
-  const leafMat = new THREE.MeshStandardMaterial({ color: '#4c9e4f', roughness: 1 });
+
+  const centerMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    map: opts.type.style === 'disc' ? tex.sunflowerDisc : undefined,
+    roughness: 0.82,
+    metalness: 0,
+  });
+
+  const stemMat = new THREE.MeshStandardMaterial({
+    color: opts.type.stemColor ?? '#3b8848',
+    roughness: 0.9,
+  });
+  const leafMat = new THREE.MeshStandardMaterial({
+    color: '#46974b',
+    normalMap: tex.petal.normalMap,
+    normalScale: new THREE.Vector2(0.35, 0.35),
+    roughness: 0.82,
+  });
+
+  if (opts.envUniforms) {
+    injectWindAndBloom(petalMat, opts.envUniforms, 'flowerHead');
+    injectWindAndBloom(centerMat, opts.envUniforms, 'flowerHead');
+    injectWindAndBloom(stemMat, opts.envUniforms, 'stem');
+  }
 
   const heads = new THREE.InstancedMesh(petalGeo, petalMat, opts.count);
   const centers = new THREE.InstancedMesh(centerGeo, centerMat, opts.count);
@@ -388,7 +671,7 @@ export function scatterFlowers(scene: THREE.Scene, opts: ScatterFlowersOptions):
   const e = new THREE.Euler();
   const col = new THREE.Color();
   const headPositions: THREE.Vector3[] = [];
-  const [sMin, sMax] = opts.scale ?? [0.8, 1.35];
+  const [sMin, sMax] = opts.scale ?? [0.85, 1.45];
 
   let placed = 0;
   let attempts = 0;
@@ -405,13 +688,11 @@ export function scatterFlowers(scene: THREE.Scene, opts: ScatterFlowersOptions):
     e.set(lean, yaw, lean * 0.7);
     q.setFromEuler(e);
 
-    // stem (unit-height cylinder, base at origin)
     s.set(sc, h * sc, sc);
     p.set(spot.x, gy - 0.02, spot.z);
     m.compose(p, q, s);
     stems.setMatrixAt(placed, m);
 
-    // leaf partway up
     const leafY = gy + h * sc * (0.35 + opts.rand() * 0.3);
     const leafA = yaw + Math.PI / 2 + (opts.rand() - 0.5);
     e.set(0.3, leafA, 0);
@@ -421,7 +702,6 @@ export function scatterFlowers(scene: THREE.Scene, opts: ScatterFlowersOptions):
     m.compose(p, q, s);
     leaves.setMatrixAt(placed, m);
 
-    // head (petals + center share the same transform) at stem top
     e.set(lean, yaw, lean * 0.7);
     q.setFromEuler(e);
     const headScale = sc * (0.85 + opts.rand() * 0.4);
@@ -439,7 +719,6 @@ export function scatterFlowers(scene: THREE.Scene, opts: ScatterFlowersOptions):
     col.offsetHSL(0, (opts.rand() - 0.5) * 0.08, (opts.rand() - 0.5) * 0.07);
     heads.setColorAt(placed, col);
 
-    // center colors are baked into the geometry — instance color is only a subtle tint
     col.setScalar(0.85 + opts.rand() * 0.3);
     centers.setColorAt(placed, col);
 
@@ -459,7 +738,22 @@ export function scatterFlowers(scene: THREE.Scene, opts: ScatterFlowersOptions):
 
 /* ------------------------------ grass & ground ------------------------------- */
 
-/** Instanced grass tufts — cheap, sways via a shared time uniform is overkill; static is fine at this scale. */
+function makeGrassTuftGeometry(): THREE.BufferGeometry {
+  const blades: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + 0.3;
+    const blade = new THREE.ConeGeometry(0.032, 0.58, 3);
+    blade.scale(1.6, 1, 0.35);
+    blade.translate(0, 0.28, 0);
+    blade.rotateZ(0.12);
+    blade.rotateY(a);
+    blade.translate(Math.cos(a) * 0.04, 0, Math.sin(a) * 0.04);
+    blades.push(blade);
+  }
+  return mergeAll(blades);
+}
+
+/** Instanced curved grass blade tufts swaying in real-time wind waves. */
 export function scatterGrass(
   scene: THREE.Scene,
   opts: {
@@ -468,11 +762,13 @@ export function scatterGrass(
     place: () => { x: number; z: number } | null;
     groundAt: (x: number, z: number) => number;
     bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+    envUniforms?: WorldEnvUniforms;
   },
 ): void {
-  const geo = new THREE.ConeGeometry(0.06, 0.55, 4);
-  geo.translate(0, 0.27, 0);
-  const mat = new THREE.MeshStandardMaterial({ roughness: 1 });
+  const geo = makeGrassTuftGeometry();
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0 });
+  if (opts.envUniforms) injectWindAndBloom(mat, opts.envUniforms, 'grass');
+
   const mesh = new THREE.InstancedMesh(geo, mat, opts.count);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -481,19 +777,19 @@ export function scatterGrass(
   const col = new THREE.Color();
   let placed = 0;
   let attempts = 0;
-  const greens = ['#4f9e4a', '#5cb35a', '#74c465', '#3f8f52', '#8fd07a'];
+  const greens = ['#4b9946', '#58ad55', '#6ebd60', '#3d8b4e', '#86c670'];
   while (placed < opts.count && attempts < opts.count * 20) {
     attempts++;
     const spot = opts.place();
     if (!spot) continue;
-    const sc = 0.7 + opts.rand() * 1.1;
-    q.setFromEuler(new THREE.Euler((opts.rand() - 0.5) * 0.3, opts.rand() * Math.PI, (opts.rand() - 0.5) * 0.3));
-    s.set(sc, sc * (0.8 + opts.rand() * 0.6), sc);
-    p.set(spot.x, opts.groundAt(spot.x, spot.z) - 0.02, spot.z);
+    const sc = 0.72 + opts.rand() * 1.15;
+    q.setFromEuler(new THREE.Euler((opts.rand() - 0.5) * 0.24, opts.rand() * Math.PI * 2, (opts.rand() - 0.5) * 0.24));
+    s.set(sc, sc * (0.75 + opts.rand() * 0.65), sc);
+    p.set(spot.x, opts.groundAt(spot.x, spot.z) - 0.03, spot.z);
     m.compose(p, q, s);
     mesh.setMatrixAt(placed, m);
     col.set(greens[Math.floor(opts.rand() * greens.length)]);
-    col.offsetHSL(0, 0, (opts.rand() - 0.5) * 0.05);
+    col.offsetHSL(0, 0, (opts.rand() - 0.5) * 0.06);
     mesh.setColorAt(placed, col);
     placed++;
   }
@@ -505,95 +801,145 @@ export function scatterGrass(
 
 /* ---------------------------------- trees ----------------------------------- */
 
-function mergeAll(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  // mergeGeometries requires consistent index-ness — normalize to non-indexed
-  const parts = geos.map((g) => (g.index ? g.toNonIndexed() : g));
-  const merged = mergeGeometries(parts);
-  parts.forEach((p) => p.dispose());
-  geos.forEach((g) => g.dispose());
-  return merged!;
+function makeBroadleafParts(): { trunk: THREE.BufferGeometry; foliage: THREE.BufferGeometry } {
+  const trunk = new THREE.CylinderGeometry(0.14, 0.34, 2.0, 8);
+  trunk.translate(0, 1.0, 0);
+  const limbs: THREE.BufferGeometry[] = [trunk];
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.4;
+    const b = new THREE.CylinderGeometry(0.06, 0.13, 1.35, 6);
+    b.translate(0, 0.65, 0);
+    b.rotateZ(0.58);
+    b.rotateY(a);
+    b.translate(0, 1.65, 0);
+    limbs.push(b);
+  }
+  const trunkGeo = mergeAll(limbs);
+
+  // layered crossed leaf-card clusters for airy dappled sunlight
+  const cards: THREE.BufferGeometry[] = [];
+  const centers: [number, number, number, number][] = [
+    [0, 2.75, 0, 2.6],
+    [-0.9, 2.35, 0.5, 1.9],
+    [0.95, 2.45, -0.4, 2.0],
+    [0.2, 3.35, 0.65, 1.8],
+    [-0.45, 3.2, -0.75, 1.75],
+  ];
+  for (const [cx, cy, cz, sz] of centers) {
+    for (let k = 0; k < 3; k++) {
+      const card = new THREE.PlaneGeometry(sz, sz);
+      card.rotateY((k / 3) * Math.PI);
+      card.rotateX((k - 1) * 0.38);
+      card.translate(cx, cy, cz);
+      cards.push(card);
+    }
+  }
+  return { trunk: trunkGeo, foliage: mergeAll(cards) };
 }
 
-function broadleafGeometry(): THREE.BufferGeometry {
-  const trunk = new THREE.CylinderGeometry(0.16, 0.3, 1.6, 6);
-  trunk.translate(0, 0.8, 0);
-  const crown = new THREE.IcosahedronGeometry(1.25, 1);
-  crown.scale(1, 0.85, 1);
-  crown.translate(0, 2.3, 0);
-  const crown2 = new THREE.IcosahedronGeometry(0.8, 1);
-  crown2.translate(0.55, 2.9, 0.2);
-  return mergeAll([trunk, crown, crown2]);
-}
+function makePineParts(): { trunk: THREE.BufferGeometry; foliage: THREE.BufferGeometry } {
+  const trunk = new THREE.CylinderGeometry(0.08, 0.24, 2.8, 7);
+  trunk.translate(0, 1.4, 0);
 
-function pineGeometry(): THREE.BufferGeometry {
-  const trunk = new THREE.CylinderGeometry(0.12, 0.22, 1.2, 6);
-  trunk.translate(0, 0.6, 0);
-  const c1 = new THREE.ConeGeometry(1.1, 1.6, 8);
-  c1.translate(0, 1.9, 0);
-  const c2 = new THREE.ConeGeometry(0.8, 1.3, 8);
-  c2.translate(0, 2.9, 0);
-  const c3 = new THREE.ConeGeometry(0.5, 1.1, 8);
-  c3.translate(0, 3.8, 0);
-  return mergeAll([trunk, c1, c2, c3]);
+  const boughs: THREE.BufferGeometry[] = [];
+  const tiers = 5;
+  for (let t = 0; t < tiers; t++) {
+    const f = t / (tiers - 1);
+    const y = 1.45 + f * 2.55;
+    const w = (1 - f * 0.65) * 2.4;
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + t * 0.55;
+      const card = new THREE.PlaneGeometry(w, w * 0.95);
+      card.rotateX(-0.72);
+      card.rotateY(a);
+      card.translate(Math.cos(a) * w * 0.16, y, Math.sin(a) * w * 0.16);
+      boughs.push(card);
+    }
+  }
+  return { trunk, foliage: mergeAll(boughs) };
 }
 
 export interface ScatterTreesOptions {
   rand: () => number;
   place: () => { x: number; z: number } | null;
   groundAt: (x: number, z: number) => number;
-  /** Minimum spacing enforced crudely via attempts. */
   minDist?: number;
   placed: { x: number; z: number }[];
   scale?: [number, number];
 }
 
-/** Broadleaf trees — trunk brown, foliage greens via instance color. */
+/** Realistic broadleaf trees with bark PBR trunks + dappled alpha-cutout leaf canopies. */
 export function scatterBroadleaf(scene: THREE.Scene, opts: ScatterTreesOptions & { count: number }): void {
-  const geo = broadleafGeometry();
-  // two materials would need groups — use vertex colors instead
-  const posCount = geo.attributes['position'].count;
-  const colors = new Float32Array(posCount * 3);
-  const trunkC = new THREE.Color('#6b4a2f');
-  const leafC = new THREE.Color('#3f8f4f');
-  // crude split: lower vertices = trunk
-  const pos = geo.attributes['position'] as THREE.BufferAttribute;
-  for (let i = 0; i < posCount; i++) {
-    const c = pos.getY(i) < 1.7 ? trunkC : leafC;
-    colors[i * 3] = c.r;
-    colors[i * 3 + 1] = c.g;
-    colors[i * 3 + 2] = c.b;
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
-  const mesh = new THREE.InstancedMesh(geo, mat, opts.count);
-  mesh.castShadow = true;
-  instanceScatter(mesh, opts, [0x3f8f4f, 0x4da35c, 0x2f7d46, 0x66b85c].map((c) => new THREE.Color(c)), (c, r) => c.lerp(new THREE.Color('#8fce6a'), r() * 0.4));
-  scene.add(mesh);
+  const tex = getWorldTextures();
+  const { trunk, foliage } = makeBroadleafParts();
+  const trunkMat = new THREE.MeshStandardMaterial({
+    color: '#7a5940',
+    map: tex.bark.map,
+    normalMap: tex.bark.normalMap,
+    normalScale: new THREE.Vector2(1.0, 1.0),
+    roughnessMap: tex.bark.roughnessMap,
+    roughness: 0.95,
+  });
+  const leafMat = new THREE.MeshStandardMaterial({
+    map: tex.foliageLeaf,
+    alphaTest: 0.35,
+    side: THREE.DoubleSide,
+    roughness: 0.82,
+  });
+
+  const trunks = new THREE.InstancedMesh(trunk, trunkMat, opts.count);
+  const leaves = new THREE.InstancedMesh(foliage, leafMat, opts.count);
+  trunks.castShadow = true;
+  trunks.receiveShadow = true;
+  leaves.castShadow = true;
+  leaves.receiveShadow = true;
+
+  instancePairScatter(
+    trunks,
+    leaves,
+    opts,
+    [0x489852, 0x56ab5e, 0x3b864a, 0x6ab85b].map((c) => new THREE.Color(c)),
+    (c, r) => c.lerp(new THREE.Color('#95cf6c'), r() * 0.35),
+  );
+  scene.add(trunks, leaves);
 }
 
+/** Realistic alpine pines with bark trunks + layered conifer needle branchlets. */
 export function scatterPines(scene: THREE.Scene, opts: ScatterTreesOptions & { count: number }): void {
-  const geo = pineGeometry();
-  const posCount = geo.attributes['position'].count;
-  const colors = new Float32Array(posCount * 3);
-  const trunkC = new THREE.Color('#5d4030');
-  const leafC = new THREE.Color('#2e6b46');
-  const pos = geo.attributes['position'] as THREE.BufferAttribute;
-  for (let i = 0; i < posCount; i++) {
-    const c = pos.getY(i) < 1.3 ? trunkC : leafC;
-    colors[i * 3] = c.r;
-    colors[i * 3 + 1] = c.g;
-    colors[i * 3 + 2] = c.b;
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
-  const mesh = new THREE.InstancedMesh(geo, mat, opts.count);
-  mesh.castShadow = true;
-  instanceScatter(mesh, opts, [0x2e6b46, 0x3a7d4f, 0x27573d].map((c) => new THREE.Color(c)), (c, r) => c.lerp(new THREE.Color('#5d9e68'), r() * 0.35));
-  scene.add(mesh);
+  const tex = getWorldTextures();
+  const { trunk, foliage } = makePineParts();
+  const trunkMat = new THREE.MeshStandardMaterial({
+    color: '#6b4d38',
+    map: tex.bark.map,
+    normalMap: tex.bark.normalMap,
+    roughness: 0.95,
+  });
+  const needleMat = new THREE.MeshStandardMaterial({
+    map: tex.pineNeedle,
+    alphaTest: 0.3,
+    side: THREE.DoubleSide,
+    roughness: 0.88,
+  });
+
+  const trunks = new THREE.InstancedMesh(trunk, trunkMat, opts.count);
+  const needles = new THREE.InstancedMesh(foliage, needleMat, opts.count);
+  trunks.castShadow = true;
+  needles.castShadow = true;
+  needles.receiveShadow = true;
+
+  instancePairScatter(
+    trunks,
+    needles,
+    opts,
+    [0x35754b, 0x3f8454, 0x2d6442].map((c) => new THREE.Color(c)),
+    (c, r) => c.lerp(new THREE.Color('#5a9868'), r() * 0.3),
+  );
+  scene.add(trunks, needles);
 }
 
-function instanceScatter(
-  mesh: THREE.InstancedMesh,
+function instancePairScatter(
+  trunks: THREE.InstancedMesh,
+  canopies: THREE.InstancedMesh,
   opts: ScatterTreesOptions & { count: number },
   palette: THREE.Color[],
   tint: (c: THREE.Color, r: () => number) => void,
@@ -603,7 +949,7 @@ function instanceScatter(
   const s = new THREE.Vector3();
   const p = new THREE.Vector3();
   const col = new THREE.Color();
-  const [sMin, sMax] = opts.scale ?? [0.8, 1.8];
+  const [sMin, sMax] = opts.scale ?? [0.85, 1.9];
   const minDist = opts.minDist ?? 0;
   let placed = 0;
   let attempts = 0;
@@ -624,30 +970,55 @@ function instanceScatter(
       if (!ok) continue;
     }
     const sc = sMin + opts.rand() * (sMax - sMin);
-    q.setFromEuler(new THREE.Euler(0, opts.rand() * Math.PI * 2, (opts.rand() - 0.5) * 0.08));
+    q.setFromEuler(new THREE.Euler(0, opts.rand() * Math.PI * 2, (opts.rand() - 0.5) * 0.07));
     s.set(sc * (0.85 + opts.rand() * 0.3), sc, sc * (0.85 + opts.rand() * 0.3));
-    p.set(spot.x, opts.groundAt(spot.x, spot.z) - 0.05, spot.z);
+    p.set(spot.x, opts.groundAt(spot.x, spot.z) - 0.08, spot.z);
     m.compose(p, q, s);
-    mesh.setMatrixAt(placed, m);
+    trunks.setMatrixAt(placed, m);
+    canopies.setMatrixAt(placed, m);
+
     col.copy(palette[Math.floor(opts.rand() * palette.length)]);
     tint(col, opts.rand);
-    mesh.setColorAt(placed, col);
+    canopies.setColorAt(placed, col);
     opts.placed.push({ x: spot.x, z: spot.z });
     placed++;
   }
-  mesh.count = placed;
-  mesh.instanceMatrix.needsUpdate = true;
-  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  for (const mesh of [trunks, canopies]) {
+    mesh.count = placed;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }
 }
 
+/** Craggy displaced granite boulders with rock PBR albedo + normal + roughness. */
 export function scatterRocks(
   scene: THREE.Scene,
   opts: { count: number; rand: () => number; place: () => { x: number; z: number } | null; groundAt: (x: number, z: number) => number; scale?: [number, number] },
 ): void {
-  const geo = new THREE.IcosahedronGeometry(0.5, 0);
-  const mat = new THREE.MeshStandardMaterial({ color: '#9aa0a8', roughness: 0.95, flatShading: true });
+  const tex = getWorldTextures();
+  const geo = new THREE.IcosahedronGeometry(0.55, 2);
+  const pos = geo.attributes['position'] as THREE.BufferAttribute;
+  const n3 = makeNoise2D(77);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const d = 1 + n3(x * 2.4 + y, z * 2.4 - y) * 0.28;
+    pos.setXYZ(i, x * d, y * d * 0.85, z * d);
+  }
+  geo.computeVertexNormals();
+
+  const mat = new THREE.MeshStandardMaterial({
+    color: '#b4bac2',
+    map: tex.rock.map,
+    normalMap: tex.rock.normalMap,
+    normalScale: new THREE.Vector2(0.9, 0.9),
+    roughnessMap: tex.rock.roughnessMap,
+    roughness: 0.9,
+  });
   const mesh = new THREE.InstancedMesh(geo, mat, opts.count);
   mesh.castShadow = true;
+  mesh.receiveShadow = true;
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const s = new THREE.Vector3();
@@ -662,11 +1033,11 @@ export function scatterRocks(
     if (!spot) continue;
     const sc = sMin + opts.rand() * (sMax - sMin);
     q.setFromEuler(new THREE.Euler(opts.rand() * 0.6, opts.rand() * Math.PI * 2, opts.rand() * 0.6));
-    s.set(sc * (0.8 + opts.rand() * 0.5), sc * (0.6 + opts.rand() * 0.5), sc * (0.8 + opts.rand() * 0.5));
-    p.set(spot.x, opts.groundAt(spot.x, spot.z) + sc * 0.1, spot.z);
+    s.set(sc * (0.8 + opts.rand() * 0.5), sc * (0.55 + opts.rand() * 0.45), sc * (0.8 + opts.rand() * 0.5));
+    p.set(spot.x, opts.groundAt(spot.x, spot.z) + sc * 0.06, spot.z);
     m.compose(p, q, s);
     mesh.setMatrixAt(placed, m);
-    col.set('#9aa0a8').offsetHSL(0, 0, (opts.rand() - 0.5) * 0.08);
+    col.set('#adb3bc').offsetHSL(0, 0, (opts.rand() - 0.5) * 0.12);
     mesh.setColorAt(placed, col);
     placed++;
   }
@@ -676,37 +1047,7 @@ export function scatterRocks(
   scene.add(mesh);
 }
 
-/* --------------------------------- sky bits ---------------------------------- */
-
-export function makeCloud(rand: () => number): THREE.Group {
-  const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, transparent: true, opacity: 0.92 });
-  const n = 3 + Math.floor(rand() * 3);
-  for (let i = 0; i < n; i++) {
-    const r = 2 + rand() * 3.5;
-    const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), mat);
-    puff.position.set((i - n / 2) * r * 1.1 + rand() * 2, rand() * 1.2, (rand() - 0.5) * 3);
-    puff.scale.y = 0.55;
-    g.add(puff);
-  }
-  return g;
-}
-
-export function makeSunGlow(): THREE.Sprite {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d')!;
-  const grad = g.createRadialGradient(64, 64, 4, 64, 64, 64);
-  grad.addColorStop(0, 'rgba(255,244,200,1)');
-  grad.addColorStop(0.35, 'rgba(255,220,140,0.55)');
-  grad.addColorStop(1, 'rgba(255,210,120,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 128, 128);
-  const tex = new THREE.CanvasTexture(c);
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-  sprite.scale.setScalar(90);
-  return sprite;
-}
+/* ------------------------------- particles ---------------------------------- */
 
 export interface PollenOptions {
   count: number;
@@ -714,16 +1055,16 @@ export interface PollenOptions {
   color?: string;
   size?: number;
   opacity?: number;
-  /** When true, motes drift downward (petals) instead of floating up. */
   fall?: boolean;
 }
 
-/** Drifting pollen / petals / dust motes — cheap ambient life. */
+/** Soft textured pollen motes or drifting rose petals. */
 export function makePollen(rand: () => number, opts: PollenOptions): { points: THREE.Points; tick: (t: number, dt?: number) => void } {
+  const tex = getWorldTextures();
   const { count, area } = opts;
   const pos = new Float32Array(count * 3);
   const seedArr = new Float32Array(count);
-  const top = opts.fall ? 9 : 7;
+  const top = opts.fall ? 9.5 : 7.5;
   for (let i = 0; i < count; i++) {
     pos[i * 3] = (rand() - 0.5) * area;
     pos[i * 3 + 1] = rand() * top + 0.3;
@@ -733,22 +1074,24 @@ export function makePollen(rand: () => number, opts: PollenOptions): { points: T
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const mat = new THREE.PointsMaterial({
+    map: opts.fall ? tex.petalParticle : tex.softGlow,
     color: opts.color ?? '#fff3c4',
-    size: opts.size ?? 0.14,
+    size: opts.size ?? (opts.fall ? 0.24 : 0.18),
     transparent: true,
-    opacity: opts.opacity ?? 0.7,
+    opacity: opts.opacity ?? 0.78,
+    alphaTest: 0.05,
     depthWrite: false,
     sizeAttenuation: true,
   });
   const points = new THREE.Points(geo, mat);
   const tick = (t: number, dt = 0.016) => {
     const p = geo.attributes['position'] as THREE.BufferAttribute;
-    const fallSpeed = opts.fall ? 0.35 : 0;
+    const fallSpeed = opts.fall ? 0.38 : 0;
     for (let i = 0; i < count; i++) {
       const s = seedArr[i];
-      p.setX(i, p.getX(i) + Math.sin(t * 0.6 + s) * 0.006 * dt * 60);
-      p.setZ(i, p.getZ(i) + Math.cos(t * 0.5 + s * 0.6) * 0.006 * dt * 60);
-      const vy = opts.fall ? -fallSpeed * (0.6 + 0.4 * Math.sin(s)) : 0.12 + Math.cos(t * 0.4 + s * 1.7) * 0.05;
+      p.setX(i, p.getX(i) + Math.sin(t * 0.65 + s) * 0.007 * dt * 60);
+      p.setZ(i, p.getZ(i) + Math.cos(t * 0.55 + s * 0.6) * 0.007 * dt * 60);
+      const vy = opts.fall ? -fallSpeed * (0.6 + 0.4 * Math.sin(s)) : 0.11 + Math.cos(t * 0.4 + s * 1.7) * 0.05;
       p.setY(i, p.getY(i) + vy * dt);
       if (opts.fall ? p.getY(i) < 0.15 : p.getY(i) > top + 1) p.setY(i, opts.fall ? top : 0.4);
     }
@@ -757,129 +1100,55 @@ export function makePollen(rand: () => number, opts: PollenOptions): { points: T
   return { points, tick };
 }
 
-/* --------------------------------- creatures --------------------------------- */
+/* ------------------------------- insects & birds ---------------------------- */
 
-/** The player character — a storybook princess in a ball gown (or a wanderer with a sun hat). */
-export function makeWanderer(opts?: { princess?: boolean }): THREE.Group {
-  const princess = opts?.princess ?? false;
-  const g = new THREE.Group();
-  const skin = new THREE.MeshStandardMaterial({ color: '#ffd9b8', roughness: 0.8 });
-  const dress = new THREE.MeshStandardMaterial({ color: princess ? '#ff8fb8' : '#e86a92', roughness: 0.75 });
-  const dressDark = new THREE.MeshStandardMaterial({ color: princess ? '#f27ba6' : '#d14e7c', roughness: 0.8 });
-  const hatMat = new THREE.MeshStandardMaterial({ color: princess ? '#ffd166' : '#f2c66d', roughness: 0.9 });
-
-  // ball gown: flared cone skirt + fitted bodice
-  const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.85, 14), dress);
-  skirt.position.y = 0.42;
-  skirt.castShadow = true;
-  const bodice = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), dressDark);
-  bodice.scale.set(1, 1.15, 0.85);
-  bodice.position.y = 0.92;
-  bodice.castShadow = true;
-  // skirt hem trim
-  const hem = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.045, 8, 18), new THREE.MeshStandardMaterial({ color: '#fff0f5', roughness: 0.7 }));
-  hem.rotation.x = Math.PI / 2;
-  hem.position.y = 0.06;
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 14, 12), skin);
-  head.position.y = 1.28;
-  head.castShadow = true;
-  // eyes
-  const eyeMat = new THREE.MeshStandardMaterial({ color: '#3a2a20' });
-  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 5), eyeMat);
-  eyeL.position.set(-0.085, 1.3, 0.2);
-  const eyeR = eyeL.clone();
-  eyeR.position.x = 0.085;
-
-  const extras: THREE.Object3D[] = [skirt, bodice, hem, head, eyeL, eyeR];
-  if (princess) {
-    // long hair falling behind the shoulders
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), new THREE.MeshStandardMaterial({ color: '#6b4226', roughness: 0.9 }));
-    hair.position.set(0, 1.24, -0.1);
-    hair.scale.set(1, 1.05, 0.95);
-    const hairTail = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.4, 4, 8), hair.material);
-    hairTail.position.set(0, 0.95, -0.24);
-    hairTail.rotation.x = 0.25;
-    // tiny golden tiara with a gem
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.2, 0.05, 10, 1, true), hatMat);
-    band.position.y = 1.5;
-    const gem = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshStandardMaterial({ color: '#ff8fb8', roughness: 0.2, metalness: 0.4, emissive: '#ff8fb8', emissiveIntensity: 0.4 }));
-    gem.position.y = 1.54;
-    extras.push(hair, hairTail, band, gem);
-  } else {
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.44, 0.05, 14), hatMat);
-    brim.position.y = 1.44;
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), hatMat);
-    dome.position.y = 1.45;
-    dome.scale.y = 0.75;
-    extras.push(brim, dome);
-  }
-
-  // arms on shoulder pivots so the engine can swing them while walking
-  const arms: THREE.Group[] = [];
-  for (const side of [-1, 1]) {
-    const pivot = new THREE.Group();
-    pivot.position.set(side * 0.3, 1.02, 0);
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.26, 4, 8), skin);
-    arm.position.y = -0.16;
-    arm.castShadow = true;
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), skin);
-    hand.position.y = -0.32;
-    pivot.add(arm, hand);
-    extras.push(pivot);
-    arms.push(pivot);
-  }
-
-  // soft blob shadow so the character feels grounded without shadow maps
-  const blob = new THREE.Mesh(
-    new THREE.CircleGeometry(0.42, 20),
-    new THREE.MeshBasicMaterial({ color: '#1d3a1a', transparent: true, opacity: 0.22, depthWrite: false }),
-  );
-  blob.rotation.x = -Math.PI / 2;
-  blob.position.y = 0.03;
-
-  g.add(blob, ...extras);
-  g.userData['height'] = 1.5;
-  g.userData['arms'] = arms;
-  g.userData['bob'] = skirt;
-  return g;
-}
-
-/* ------------------------------- insects ------------------------------------- */
-
-function wingMesh(w: number, l: number, color: string, opacity = 0.85): THREE.Mesh {
+function butterflyWingMesh(w: number, l: number, color: string, opacity = 0.92): THREE.Mesh {
+  const tex = getWorldTextures().butterflyWing;
   const geo = new THREE.PlaneGeometry(w, l);
   geo.rotateX(-Math.PI / 2);
   geo.translate(w / 2, 0, 0);
-  const mat = new THREE.MeshStandardMaterial({
+  const mat = new THREE.MeshPhysicalMaterial({
+    map: tex,
     color,
     transparent: true,
     opacity,
+    alphaTest: 0.18,
     side: THREE.DoubleSide,
-    roughness: 0.4,
+    roughness: 0.35,
+    iridescence: 0.65,
+    iridescenceIOR: 1.35,
   });
   return new THREE.Mesh(geo, mat);
 }
 
-/** Butterfly — flaps wings, drifts around flower anchors in lissajous paths. */
+/** Realistic butterfly with veined iridescent wings & delicate antennae. */
 export function makeButterfly(rand: () => number, palette: string[]): Creature {
   const color = palette[Math.floor(rand() * palette.length)];
   const accent = palette[Math.floor(rand() * palette.length)];
   const g = new THREE.Group();
-  const body = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.03, 0.16, 3, 6),
-    new THREE.MeshStandardMaterial({ color: '#3a2a20', roughness: 0.7 }),
-  );
+  const bodyMat = new THREE.MeshStandardMaterial({ color: '#2b1f18', roughness: 0.65 });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.16, 4, 8), bodyMat);
   body.rotation.x = Math.PI / 2;
-  const wl = wingMesh(0.22, 0.16, color);
-  const wr = wingMesh(0.22, 0.16, accent);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 6), bodyMat);
+  head.position.z = 0.1;
+  g.add(body, head);
+
+  for (const side of [-1, 1]) {
+    const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.08, 4), bodyMat);
+    ant.position.set(side * 0.02, 0.03, 0.13);
+    ant.rotation.set(0.6, 0, -side * 0.35);
+    g.add(ant);
+  }
+
+  const wl = butterflyWingMesh(0.24, 0.18, color);
+  const wr = butterflyWingMesh(0.24, 0.18, accent);
   wr.rotation.y = Math.PI;
-  const wl2 = wingMesh(0.14, 0.1, color, 0.7);
-  wl2.position.set(0, 0.02, 0.08);
-  const wr2 = wingMesh(0.14, 0.1, accent, 0.7);
-  wr2.position.set(0, 0.02, 0.08);
+  const wl2 = butterflyWingMesh(0.15, 0.13, color, 0.88);
+  wl2.position.set(0, 0.015, -0.05);
+  const wr2 = butterflyWingMesh(0.15, 0.13, accent, 0.88);
+  wr2.position.set(0, 0.015, -0.05);
   wr2.rotation.y = Math.PI;
-  g.add(body, wl, wr, wl2, wr2);
+  g.add(wl, wr, wl2, wr2);
 
   const phase = rand() * Math.PI * 2;
   const speed = 0.5 + rand() * 0.5;
@@ -890,13 +1159,13 @@ export function makeButterfly(rand: () => number, palette: string[]): Creature {
 
   return {
     object: g,
-    tick: (t, _dt, ctx) => {
-      retarget -= _dt;
+    tick: (t, dt, ctx) => {
+      retarget -= dt;
       if (retarget <= 0) {
         retarget = 4 + rand() * 6;
         if (ctx.flowerSpots.length && rand() < 0.85) {
           anchor.copy(ctx.pick(ctx.flowerSpots));
-          anchor.y += 0.7 + rand() * 1.3;
+          anchor.y += 0.65 + rand() * 1.3;
         } else {
           anchor.set(ctx.bounds.minX + rand() * (ctx.bounds.maxX - ctx.bounds.minX), 0, ctx.bounds.minZ + rand() * (ctx.bounds.maxZ - ctx.bounds.minZ));
           anchor.y = ctx.groundAt(anchor.x, anchor.z) + 1.4 + rand() * 2.4;
@@ -908,14 +1177,13 @@ export function makeButterfly(rand: () => number, palette: string[]): Creature {
       const py = anchor.y + Math.sin(tt * 2.3) * 0.5;
       current.set(px, py, pz);
       g.position.lerp(current, 0.06);
-      // face direction of travel
       const vx = Math.cos(tt * 1.7) * 1.7;
       const vz = -Math.sin(tt * 1.3) * 1.3;
       if (Math.abs(vx) + Math.abs(vz) > 0.01) {
         g.rotation.y = Math.atan2(vx, vz);
         g.rotation.z = Math.sin(tt * 2.3) * 0.25;
       }
-      const flap = Math.sin(t * 22 + phase) * 0.9;
+      const flap = Math.sin(t * 22 + phase) * 0.92;
       wl.rotation.z = flap;
       wr.rotation.z = -flap;
       wl2.rotation.z = flap * 0.8;
@@ -924,33 +1192,50 @@ export function makeButterfly(rand: () => number, palette: string[]): Creature {
   };
 }
 
-/** Bee — hovers at flowers, then buzzes to the next one. */
+let cachedBeeTex: THREE.CanvasTexture | null = null;
+function getBeeStripeTex(): THREE.CanvasTexture {
+  if (cachedBeeTex) return cachedBeeTex;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#f2be29';
+  ctx.fillRect(0, 0, 64, 64);
+  ctx.fillStyle = '#241e18';
+  for (const y of [10, 28, 46]) ctx.fillRect(0, y, 64, 10);
+  cachedBeeTex = new THREE.CanvasTexture(c);
+  cachedBeeTex.colorSpace = THREE.SRGBColorSpace;
+  SHARED_TEXTURES.add(cachedBeeTex);
+  return cachedBeeTex;
+}
+
+/** Fuzzy striped bumblebee visiting flowers. */
 export function makeBee(rand: () => number): Creature {
   const g = new THREE.Group();
   const body = new THREE.Mesh(
-    new THREE.SphereGeometry(0.11, 10, 8),
-    new THREE.MeshStandardMaterial({ color: '#f4c531', roughness: 0.6 }),
+    new THREE.SphereGeometry(0.105, 12, 10),
+    new THREE.MeshPhysicalMaterial({ map: getBeeStripeTex(), roughness: 0.72, sheen: 0.5 }),
   );
-  body.scale.set(1, 0.9, 1.35);
-  const stripe = new THREE.Mesh(
-    new THREE.TorusGeometry(0.1, 0.028, 6, 14),
-    new THREE.MeshStandardMaterial({ color: '#2b2b2b', roughness: 0.7 }),
-  );
-  stripe.rotation.x = Math.PI / 2;
-  stripe.position.z = -0.03;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshStandardMaterial({ color: '#2b2b2b' }));
-  head.position.z = 0.15;
-  const wingGeo = new THREE.PlaneGeometry(0.16, 0.1);
+  body.scale.set(1, 0.9, 1.38);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.068, 8, 6), new THREE.MeshStandardMaterial({ color: '#221c18', roughness: 0.6 }));
+  head.position.z = 0.145;
+  const wingGeo = new THREE.PlaneGeometry(0.18, 0.1);
   wingGeo.rotateX(-Math.PI / 2);
-  const wingMat = new THREE.MeshStandardMaterial({ color: '#dff1ff', transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+  const wingMat = new THREE.MeshPhysicalMaterial({
+    color: '#e8f5ff',
+    transparent: true,
+    opacity: 0.5,
+    side: THREE.DoubleSide,
+    iridescence: 0.7,
+  });
   const w1 = new THREE.Mesh(wingGeo, wingMat);
   w1.position.set(0.08, 0.09, 0);
   const w2 = new THREE.Mesh(wingGeo, wingMat);
   w2.position.set(-0.08, 0.09, 0);
-  const sting = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.08, 6), new THREE.MeshStandardMaterial({ color: '#2b2b2b' }));
+  const sting = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.08, 6), new THREE.MeshStandardMaterial({ color: '#221c18' }));
   sting.rotation.x = -Math.PI / 2;
-  sting.position.z = -0.18;
-  g.add(body, stripe, head, w1, w2, sting);
+  sting.position.z = -0.175;
+  g.add(body, head, w1, w2, sting);
 
   const pos = new THREE.Vector3((rand() - 0.5) * 80, 2, (rand() - 0.5) * 80);
   g.position.copy(pos);
@@ -995,19 +1280,30 @@ export function makeBee(rand: () => number): Creature {
   };
 }
 
-/** Dragonfly — zips low over the water. */
+/** Iridescent dragonfly skimming low over the brook. */
 export function makeDragonfly(rand: () => number): Creature {
   const g = new THREE.Group();
-  const bodyMat = new THREE.MeshStandardMaterial({ color: '#2fa7a0', roughness: 0.5, metalness: 0.3 });
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.5, 4, 8), bodyMat);
+  const bodyMat = new THREE.MeshPhysicalMaterial({
+    color: '#20959a',
+    roughness: 0.25,
+    metalness: 0.45,
+    iridescence: 0.9,
+  });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.52, 4, 8), bodyMat);
   body.rotation.x = Math.PI / 2;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshStandardMaterial({ color: '#1d7a75' }));
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.058, 8, 6), new THREE.MeshStandardMaterial({ color: '#146266', roughness: 0.25 }));
   head.position.z = 0.3;
-  const wingGeo = new THREE.PlaneGeometry(0.55, 0.09);
+  const wingGeo = new THREE.PlaneGeometry(0.56, 0.095);
   wingGeo.rotateX(-Math.PI / 2);
-  const wingMat = new THREE.MeshStandardMaterial({ color: '#cdeeff', transparent: true, opacity: 0.4, side: THREE.DoubleSide });
+  const wingMat = new THREE.MeshPhysicalMaterial({
+    color: '#d8f4ff',
+    transparent: true,
+    opacity: 0.45,
+    side: THREE.DoubleSide,
+    iridescence: 0.85,
+  });
   const wings: THREE.Mesh[] = [];
-  for (const [x, z] of [[0.12, 0.12], [-0.12, 0.12], [0.12, -0.12], [-0.12, -0.12]] as const) {
+  for (const [x, z] of [[0.14, 0.12], [-0.14, 0.12], [0.14, -0.12], [-0.14, -0.12]] as const) {
     const w = new THREE.Mesh(wingGeo, wingMat);
     w.position.set(x, 0.05, z);
     wings.push(w);
@@ -1047,21 +1343,20 @@ export function makeDragonfly(rand: () => number): Creature {
   };
 }
 
-/** Ladybug — sits on a flower, then hops to another. */
+/** Glossy clearcoated ladybug resting and hopping between flower heads. */
 export function makeLadybug(rand: () => number): Creature {
   const g = new THREE.Group();
   const shell = new THREE.Mesh(
-    new THREE.SphereGeometry(0.09, 10, 8),
-    new THREE.MeshStandardMaterial({ color: '#d9382c', roughness: 0.35 }),
+    new THREE.SphereGeometry(0.09, 12, 10),
+    new THREE.MeshPhysicalMaterial({ color: '#d93226', roughness: 0.18, clearcoat: 1.0, clearcoatRoughness: 0.12 }),
   );
   shell.scale.set(1, 0.7, 1.2);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshStandardMaterial({ color: '#222' }));
-  head.position.z = 0.11;
-  head.position.y = 0.01;
-  const dotMat = new THREE.MeshStandardMaterial({ color: '#1c1c1c' });
-  for (let i = 0; i < 5; i++) {
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 5), dotMat);
-    dot.position.set((rand() - 0.5) * 0.1, 0.055, (rand() - 0.5) * 0.12);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 6), new THREE.MeshStandardMaterial({ color: '#1b1b1b', roughness: 0.4 }));
+  head.position.set(0, 0.01, 0.11);
+  const dotMat = new THREE.MeshStandardMaterial({ color: '#161616', roughness: 0.35 });
+  for (let i = 0; i < 6; i++) {
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 5), dotMat);
+    dot.position.set((rand() - 0.5) * 0.1, 0.056, (rand() - 0.5) * 0.12);
     g.add(dot);
   }
   g.add(shell, head);
@@ -1116,24 +1411,29 @@ export function makeLadybug(rand: () => number): Creature {
   };
 }
 
-/** Bird — simple circling silhouette with flapping wings. */
+/** Soaring valley bird with tapered body, tail fan, and articulated wings. */
 export function makeBird(rand: () => number, color = '#4a4a55'): Creature {
   const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.8, side: THREE.DoubleSide });
-  const body = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.5, 6), mat);
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.78, side: THREE.DoubleSide });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.36, 4, 8), mat);
   body.rotation.x = Math.PI / 2;
-  const wl = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.22), mat);
-  wl.geometry.translate(0.35, 0, 0);
-  const wr = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.22), mat);
-  wr.geometry.translate(-0.35, 0, 0);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.24, 3), mat);
+  tail.rotation.x = Math.PI / 2;
+  tail.scale.set(1.2, 1, 0.15);
+  tail.position.z = -0.3;
+
+  const wingGeo = new THREE.PlaneGeometry(0.75, 0.24);
+  wingGeo.rotateX(-Math.PI / 2);
+  const wl = new THREE.Mesh(wingGeo.clone().translate(0.38, 0, 0), mat);
+  const wr = new THREE.Mesh(wingGeo.clone().translate(-0.38, 0, 0), mat);
   wl.position.y = 0.03;
   wr.position.y = 0.03;
-  g.add(body, wl, wr);
+  g.add(body, tail, wl, wr);
 
   const cx = (rand() - 0.5) * 120;
   const cz = (rand() - 0.5) * 120;
-  const r = 18 + rand() * 30;
-  const h = 26 + rand() * 22;
+  const r = 18 + rand() * 32;
+  const h = 28 + rand() * 24;
   const speed = 0.12 + rand() * 0.1;
   const phase = rand() * Math.PI * 2;
   const dir = rand() < 0.5 ? 1 : -1;
@@ -1145,154 +1445,9 @@ export function makeBird(rand: () => number, color = '#4a4a55'): Creature {
       g.position.set(cx + Math.cos(a) * r, h + Math.sin(t * 0.4 + phase) * 3, cz + Math.sin(a) * r);
       g.rotation.y = -a * dir + (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
       g.rotation.z = dir * 0.25;
-      const flap = Math.sin(t * 9 + phase) * 0.7;
+      const flap = Math.sin(t * 8.5 + phase) * 0.65;
       wl.rotation.z = flap;
       wr.rotation.z = -flap;
-    },
-  };
-}
-
-/* ------------------------------ fairytale bits ------------------------------- */
-
-/** A storybook castle — keep, four towers, conical roofs, flags and a glowing door. */
-export function makeCastle(): THREE.Group {
-  const g = new THREE.Group();
-  const stone = new THREE.MeshStandardMaterial({ color: '#e8d9c4', roughness: 0.9 });
-  const stoneDark = new THREE.MeshStandardMaterial({ color: '#c9b89e', roughness: 0.9 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: '#b8574f', roughness: 0.8 });
-  const roofMat2 = new THREE.MeshStandardMaterial({ color: '#8f6bb5', roughness: 0.8 });
-  const wood = new THREE.MeshStandardMaterial({ color: '#7a5230', roughness: 0.9 });
-  const gold = new THREE.MeshStandardMaterial({ color: '#d4a853', roughness: 0.4, metalness: 0.5 });
-
-  // keep — grand two-tier hall
-  const keep = new THREE.Mesh(new THREE.BoxGeometry(9.5, 8, 8), stone);
-  keep.position.y = 4;
-  keep.castShadow = true;
-  g.add(keep);
-  const upper = new THREE.Mesh(new THREE.BoxGeometry(6.5, 3.4, 6), stoneDark);
-  upper.position.y = 9.4;
-  upper.castShadow = true;
-  g.add(upper);
-  const upperRoof = new THREE.Mesh(new THREE.ConeGeometry(4.6, 2.6, 4), roofMat);
-  upperRoof.rotation.y = Math.PI / 4;
-  upperRoof.position.y = 12.4;
-  upperRoof.castShadow = true;
-  g.add(upperRoof);
-
-  // banners on the keep front
-  const bannerCols = ['#ff8fb8', '#ffd166', '#8b95f0', '#5fe0c0'];
-  bannerCols.forEach((c, i) => {
-    const banner = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 2.4), new THREE.MeshStandardMaterial({ color: c, side: THREE.DoubleSide }));
-    banner.position.set(-3 + i * 2, 6.4, 4.05);
-    g.add(banner);
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.1, 5), wood);
-    rod.rotation.z = Math.PI / 2;
-    rod.position.set(-3 + i * 2, 7.7, 4.05);
-    g.add(rod);
-  });
-
-  // battlements along keep top
-  for (let i = 0; i < 8; i++) {
-    const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.8, 0.5), stoneDark);
-    merlon.position.set(-3.9 + i * 1.1, 8.4, 4.05);
-    g.add(merlon);
-    const merlon2 = merlon.clone();
-    merlon2.position.z = -4.05;
-    g.add(merlon2);
-  }
-
-  // corner towers — six around the walls
-  const towerPos: [number, number][] = [[-6, -5.5], [6, -5.5], [-6, 5.5], [6, 5.5], [0, -6.8], [0, 6.8]];
-  towerPos.forEach(([x, z], i) => {
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 2.1, 11, 10), stone);
-    tower.position.set(x, 5.5, z);
-    tower.castShadow = true;
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.4, 4, 10), i % 2 ? roofMat2 : roofMat);
-    roof.position.set(x, 13, z);
-    roof.castShadow = true;
-    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), gold);
-    finial.position.set(x, 15.3, z);
-    g.add(tower, roof, finial);
-    // flag on every tower
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.6, 5), wood);
-    pole.position.set(x, 16.4, z);
-    const flag = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.3, 4), new THREE.MeshStandardMaterial({ color: bannerCols[i % 4], side: THREE.DoubleSide }));
-    flag.rotation.z = -Math.PI / 2;
-    flag.position.set(x + 0.65, 17.2, z);
-    g.add(pole, flag);
-  });
-
-  // grand door (front, +z face)
-  const door = new THREE.Mesh(new THREE.BoxGeometry(2.2, 4, 0.35), wood);
-  door.position.set(0, 2, 4.05);
-  g.add(door);
-  const arch = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.35, 12, 1, false, 0, Math.PI), stoneDark);
-  arch.rotation.z = Math.PI / 2;
-  arch.rotation.y = Math.PI / 2;
-  arch.position.set(0, 4.1, 4.05);
-  g.add(arch);
-
-  // glowing windows
-  const winMat = new THREE.MeshBasicMaterial({ color: '#ffd98a' });
-  [[-2.6, 5.6, 4.06], [2.6, 5.6, 4.06], [-3.4, 3, 4.06], [3.4, 3, 4.06], [-1.4, 7.2, 4.06], [1.4, 7.2, 4.06]].forEach(([x, y, z]) => {
-    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.9), winMat);
-    win.position.set(x, y, z);
-    g.add(win);
-  });
-  // tower windows
-  towerPos.forEach(([x, z]) => {
-    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.7), winMat);
-    const off = 2.15;
-    win.position.set(x, 7, z + (z > 0 ? off : -off));
-    if (z < 0) win.rotation.y = Math.PI;
-    g.add(win);
-  });
-
-  // steps up to the door
-  for (let i = 0; i < 3; i++) {
-    const step = new THREE.Mesh(new THREE.BoxGeometry(3.6 - i * 0.5, 0.25, 1.2), stoneDark);
-    step.position.set(0, 0.12 + i * 0.25, 5 + i * 1);
-    g.add(step);
-  }
-  return g;
-}
-
-/** A glowing fairy portal — ring + shimmering disc + halo sprite. */
-export function makePortal(accent = '#ffd166'): Creature {
-  const g = new THREE.Group();
-  const ringMat = new THREE.MeshStandardMaterial({
-    color: accent,
-    emissive: accent,
-    emissiveIntensity: 1.6,
-    roughness: 0.3,
-    metalness: 0.6,
-  });
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.14, 10, 28), ringMat);
-  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.05, 8, 24), new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#fff', emissiveIntensity: 0.9 }));
-  const disc = new THREE.Mesh(
-    new THREE.CircleGeometry(1.58, 28),
-    new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }),
-  );
-  const glow = makeSunGlow();
-  glow.scale.setScalar(9);
-  glow.material.color = new THREE.Color(accent);
-  glow.material.opacity = 0.5;
-  // little stone feet
-  const footMat = new THREE.MeshStandardMaterial({ color: '#9a8f80', roughness: 1 });
-  const f1 = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.5, 7), footMat);
-  f1.position.set(-1.9, 0.25, 0);
-  const f2 = f1.clone();
-  f2.position.x = 1.9;
-  g.add(ring, ring2, disc, glow, f1, f2);
-  const phase = Math.random() * Math.PI * 2;
-  return {
-    object: g,
-    tick: (t) => {
-      ring.rotation.z = t * 0.8 + phase;
-      ring2.rotation.z = -t * 1.1 + phase;
-      const pulse = 1 + Math.sin(t * 2.4 + phase) * 0.05;
-      disc.scale.setScalar(pulse);
-      glow.material.opacity = 0.4 + Math.sin(t * 2.4 + phase) * 0.12;
     },
   };
 }

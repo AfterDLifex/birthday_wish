@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 
 export type WorldKit = typeof import('./world-kit');
+export type WorldQuality = 'high' | 'eco';
 
 /** A moving, living thing inside a world (butterfly, bee, falling leaf…). */
 export interface Creature {
@@ -46,6 +47,10 @@ export interface WorldContext {
   camera: THREE.PerspectiveCamera;
   renderer: THREE.WebGLRenderer;
   kit: WorldKit;
+  isMobile: boolean;
+  quality: WorldQuality;
+  sunDirection: THREE.Vector3;
+  playerPosition: THREE.Vector3;
   /** Deterministic random in [0,1) — same seed, same world. */
   rand: () => number;
   randRange: (min: number, max: number) => number;

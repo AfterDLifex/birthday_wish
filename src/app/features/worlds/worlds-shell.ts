@@ -1,7 +1,7 @@
-import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, computed, inject, input, output, signal, viewChild } from '@angular/core';
-import { WorldEngine } from './world-engine';
+import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, computed, input, output, signal, viewChild } from '@angular/core';
+import { JoystickState, WorldEngine } from './world-engine';
 import { WORLDS, getWorld } from './worlds.registry';
-import type { WorldDefinition, WorldPortal } from './world.models';
+import type { WorldDefinition, WorldPortal, WorldQuality } from './world.models';
 
 @Component({
   selector: 'app-worlds-shell',
@@ -24,6 +24,8 @@ export class WorldsShellComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly activePortal = signal<WorldPortal | null>(null);
   protected readonly zones = signal<{ id: string; name: string; x: number; z: number; radius: number }[]>([]);
   protected readonly isTouch = signal(false);
+  protected readonly quality = signal<WorldQuality>('high');
+  protected readonly joystick = signal<JoystickState>({ active: false, ox: 0, oy: 0, dx: 0, dy: 0 });
 
   protected readonly def = computed<WorldDefinition | undefined>(() => getWorld(this.currentId()));
 
@@ -37,8 +39,10 @@ export class WorldsShellComponent implements OnInit, AfterViewInit, OnDestroy {
   ngAfterViewInit(): void {
     const el = this.host().nativeElement;
     this.engine = new WorldEngine(el);
+    this.quality.set(this.engine.getQuality());
     this.engine.onZone = (name) => this.zoneName.set(name);
     this.engine.onPortal = (p) => this.activePortal.set(p);
+    this.engine.onJoystick = (j) => this.joystick.set(j);
     this.engine.onPortalEnter = (target) => {
       if (target) this.visit.emit(target);
     };
@@ -61,6 +65,13 @@ export class WorldsShellComponent implements OnInit, AfterViewInit, OnDestroy {
     this.currentId.set(id);
     this.engine.loadWorld(def);
     window.scrollTo({ top: 0 });
+  }
+
+  toggleQuality(): void {
+    if (!this.engine) return;
+    const next: WorldQuality = this.quality() === 'high' ? 'eco' : 'high';
+    this.quality.set(next);
+    this.engine.setQuality(next);
   }
 
   teleportZone(zone: { x: number; z: number }): void {
