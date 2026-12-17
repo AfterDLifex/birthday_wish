@@ -9,6 +9,8 @@ export class AudioService {
   private playing = false;
 
   private static readonly SCALE = [261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25];
+  // gentle pentatonic lullaby notes for the peaceful ambient bed
+  private static readonly LULLABY = [261.63, 293.66, 329.63, 392, 440, 523.25, 587.33];
 
   private init(): void {
     if (this.ctx) return;
@@ -104,12 +106,13 @@ export class AudioService {
     if (this.ambientTimer) return;
     this.playing = true;
     const step = () => {
-      const n = AudioService.SCALE[randInt(0, AudioService.SCALE.length - 1)];
-      this.tone(n, 2.6, 'sine', 0.05);
-      if (Math.random() > 0.6) this.tone(n * 2, 1.8, 'triangle', 0.022, 0.4);
+      const n = AudioService.LULLABY[randInt(0, AudioService.LULLABY.length - 1)];
+      this.tone(n, 3.4, 'sine', 0.038);
+      if (Math.random() > 0.55) this.tone(n * 2, 2.6, 'triangle', 0.016, 0.5);
+      if (Math.random() > 0.75) this.tone(n * 0.5, 4, 'sine', 0.02, 0.2);
     };
     step();
-    this.ambientTimer = setInterval(step, 1500);
+    this.ambientTimer = setInterval(step, 2800);
   }
 
   private stopAmbient(): void {
