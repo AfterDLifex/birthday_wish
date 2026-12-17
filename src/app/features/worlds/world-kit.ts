@@ -1411,43 +1411,393 @@ export function makeLadybug(rand: () => number): Creature {
   };
 }
 
-/** Soaring valley bird with tapered body, tail fan, and articulated wings. */
-export function makeBird(rand: () => number, color = '#4a4a55'): Creature {
+/** Realistic soaring or low-gliding bird with sculpted head, beak, tail fan, and feather-contoured wings. */
+export function makeBird(rand: () => number, color = '#4a4a55', low = false): Creature {
   const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.78, side: THREE.DoubleSide });
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.36, 4, 8), mat);
-  body.rotation.x = Math.PI / 2;
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.24, 3), mat);
+  const mat = new THREE.MeshPhysicalMaterial({ color, roughness: 0.72, sheen: 0.45, side: THREE.DoubleSide });
+  const bellyMat = new THREE.MeshStandardMaterial({ color: '#ece6dc', roughness: 0.85 });
+  const beakMat = new THREE.MeshStandardMaterial({ color: '#d89b38', roughness: 0.45 });
+
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), mat);
+  body.scale.set(0.85, 0.85, 2.2);
+  body.castShadow = true;
+  const breast = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 6), bellyMat);
+  breast.scale.set(0.82, 0.72, 1.8);
+  breast.position.set(0, -0.025, 0.03);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.072, 8, 7), mat);
+  head.position.set(0, 0.065, 0.23);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.09, 5), beakMat);
+  beak.rotation.x = Math.PI / 2;
+  beak.position.set(0, 0.058, 0.31);
+
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.3, 4), mat);
   tail.rotation.x = Math.PI / 2;
-  tail.scale.set(1.2, 1, 0.15);
-  tail.position.z = -0.3;
+  tail.scale.set(1.3, 1, 0.12);
+  tail.position.set(0, 0.02, -0.32);
 
-  const wingGeo = new THREE.PlaneGeometry(0.75, 0.24);
-  wingGeo.rotateX(-Math.PI / 2);
-  const wl = new THREE.Mesh(wingGeo.clone().translate(0.38, 0, 0), mat);
-  const wr = new THREE.Mesh(wingGeo.clone().translate(-0.38, 0, 0), mat);
-  wl.position.y = 0.03;
-  wr.position.y = 0.03;
-  g.add(body, tail, wl, wr);
+  // Feather-contoured curved wings (inner + outer tip)
+  const wingShape = new THREE.Shape();
+  wingShape.moveTo(0, 0.08);
+  wingShape.quadraticCurveTo(0.32, 0.16, 0.72, 0.04);
+  wingShape.quadraticCurveTo(0.56, -0.14, 0.24, -0.14);
+  wingShape.quadraticCurveTo(0.08, -0.12, 0, -0.08);
+  wingShape.closePath();
+  const wingGeoR = new THREE.ShapeGeometry(wingShape, 8);
+  wingGeoR.rotateX(-Math.PI / 2);
+  const wingGeoL = wingGeoR.clone();
+  wingGeoL.scale(-1, 1, 1);
 
-  const cx = (rand() - 0.5) * 120;
-  const cz = (rand() - 0.5) * 120;
-  const r = 18 + rand() * 32;
-  const h = 28 + rand() * 24;
-  const speed = 0.12 + rand() * 0.1;
+  const wr = new THREE.Mesh(wingGeoR, mat);
+  const wl = new THREE.Mesh(wingGeoL, mat);
+  wr.position.set(0.04, 0.04, 0.03);
+  wl.position.set(-0.04, 0.04, 0.03);
+  wr.castShadow = true;
+  wl.castShadow = true;
+  g.add(body, breast, head, beak, tail, wl, wr);
+  if (low) g.scale.setScalar(0.85);
+
+  const cx = (rand() - 0.5) * (low ? 75 : 125);
+  const cz = (rand() - 0.5) * (low ? 75 : 125);
+  const r = low ? 10 + rand() * 20 : 20 + rand() * 36;
+  const baseH = low ? 4.5 + rand() * 5.5 : 26 + rand() * 24;
+  const speed = (low ? 0.22 : 0.12) + rand() * 0.1;
   const phase = rand() * Math.PI * 2;
   const dir = rand() < 0.5 ? 1 : -1;
 
   return {
     object: g,
-    tick: (t) => {
+    tick: (t, _dt, ctx) => {
       const a = t * speed * dir + phase;
-      g.position.set(cx + Math.cos(a) * r, h + Math.sin(t * 0.4 + phase) * 3, cz + Math.sin(a) * r);
-      g.rotation.y = -a * dir + (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
-      g.rotation.z = dir * 0.25;
-      const flap = Math.sin(t * 8.5 + phase) * 0.65;
-      wl.rotation.z = flap;
-      wr.rotation.z = -flap;
+      const x = cx + Math.cos(a) * r;
+      const z = cz + Math.sin(a) * r;
+      const groundY = low ? ctx.groundAt(x, z) : 0;
+      const y = groundY + baseH + Math.sin(t * 0.55 + phase) * (low ? 1.4 : 3.2);
+      g.position.set(x, y, z);
+      g.rotation.y = -a * dir + (dir > 0 ? 0 : Math.PI);
+      g.rotation.z = dir * 0.24;
+      // natural flap-and-glide cadence
+      const glideGate = Math.max(0, Math.sin(t * 0.9 + phase) + 0.35);
+      const flap = Math.sin(t * 10.5 + phase) * 0.62 * Math.min(1, glideGate);
+      wl.rotation.z = -flap;
+      wr.rotation.z = flap;
+    },
+  };
+}
+
+/** Realistic grazing & wandering meadow deer with articulated legs, neck, ears, and dappled coat. */
+export function makeDeer(rand: () => number, fawn = false): Creature {
+  const g = new THREE.Group();
+  const coatMat = new THREE.MeshPhysicalMaterial({
+    color: fawn ? '#c68854' : '#a86b3e',
+    roughness: 0.86,
+    sheen: 0.4,
+    sheenColor: new THREE.Color('#f2d0b0'),
+  });
+  const bellyMat = new THREE.MeshStandardMaterial({ color: '#ede0cf', roughness: 0.9 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: '#1e1916', roughness: 0.4 });
+
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.72, 6, 12), coatMat);
+  body.rotation.x = Math.PI / 2;
+  body.position.y = 0.86;
+  body.castShadow = true;
+  body.receiveShadow = true;
+
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), bellyMat);
+  chest.scale.set(0.85, 0.8, 1.4);
+  chest.position.set(0, 0.78, 0.05);
+
+  // white cottontail
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.2, 6), bellyMat);
+  tail.rotation.x = -Math.PI * 0.35;
+  tail.position.set(0, 0.95, -0.52);
+
+  // dappled white spots on fawn/doe flanks
+  for (let i = 0; i < 8; i++) {
+    const side = i % 2 === 0 ? 1 : -1;
+    const spot = new THREE.Mesh(new THREE.SphereGeometry(0.025, 5, 4), bellyMat);
+    spot.scale.set(0.3, 1, 1);
+    spot.position.set(side * 0.22, 0.88 + (rand() - 0.5) * 0.14, (rand() - 0.5) * 0.55);
+    g.add(spot);
+  }
+
+  // neck & head pivot (lowers down to graze!)
+  const neckPivot = new THREE.Group();
+  neckPivot.position.set(0, 0.96, 0.38);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 0.48, 8), coatMat);
+  neck.position.set(0, 0.2, 0.08);
+  neck.rotation.x = 0.35;
+  neck.castShadow = true;
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), coatMat);
+  head.scale.set(0.85, 0.88, 1.38);
+  head.position.set(0, 0.42, 0.2);
+  head.castShadow = true;
+
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 5), darkMat);
+  nose.position.set(0, 0.4, 0.36);
+
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.18, 5), coatMat);
+    ear.position.set(side * 0.09, 0.52, 0.12);
+    ear.rotation.z = -side * 0.45;
+    ear.rotation.x = -0.25;
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 5), darkMat);
+    eye.position.set(side * 0.075, 0.45, 0.26);
+    neckPivot.add(ear, eye);
+  }
+  neckPivot.add(neck, head, nose);
+
+  // 4 articulated slender legs
+  const legs: THREE.Group[] = [];
+  const legCoords: [number, number][] = [
+    [-0.14, 0.34],
+    [0.14, 0.34],
+    [-0.14, -0.34],
+    [0.14, -0.34],
+  ];
+  for (const [lx, lz] of legCoords) {
+    const lp = new THREE.Group();
+    lp.position.set(lx, 0.74, lz);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.032, 0.72, 7), coatMat);
+    leg.position.y = -0.36;
+    leg.castShadow = true;
+    const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.038, 0.06, 7), darkMat);
+    hoof.position.y = -0.71;
+    lp.add(leg, hoof);
+    g.add(lp);
+    legs.push(lp);
+  }
+
+  g.add(body, chest, tail, neckPivot);
+  if (fawn) g.scale.setScalar(0.74);
+
+  const pos = new THREE.Vector3((rand() - 0.5) * 90, 0, (rand() - 0.5) * 90);
+  const target = pos.clone();
+  let state: 'walk' | 'graze' = 'graze';
+  let timer = 1 + rand() * 4;
+  let yaw = rand() * Math.PI * 2;
+  const phase = rand() * 10;
+
+  const pickTarget = (ctx: CreatureContext) => {
+    for (let k = 0; k < 10; k++) {
+      const a = rand() * Math.PI * 2;
+      const d = 8 + rand() * 24;
+      const nx = THREE.MathUtils.clamp(pos.x + Math.cos(a) * d, ctx.bounds.minX + 10, ctx.bounds.maxX - 10);
+      const nz = THREE.MathUtils.clamp(pos.z + Math.sin(a) * d, ctx.bounds.minZ + 10, ctx.bounds.maxZ - 10);
+      if (ctx.groundAt(nx, nz) > 0.75 && ctx.groundAt(nx, nz) < 12) {
+        target.set(nx, 0, nz);
+        return;
+      }
+    }
+  };
+
+  let init = false;
+  return {
+    object: g,
+    tick: (t, dt, ctx) => {
+      if (!init) {
+        init = true;
+        pos.y = ctx.groundAt(pos.x, pos.z);
+        g.position.copy(pos);
+      }
+      timer -= dt;
+      if (state === 'graze') {
+        neckPivot.rotation.x = THREE.MathUtils.lerp(neckPivot.rotation.x, 0.95 + Math.sin(t * 3 + phase) * 0.14, dt * 3);
+        legs.forEach((l) => (l.rotation.x = THREE.MathUtils.lerp(l.rotation.x, 0, dt * 5)));
+        if (timer <= 0) {
+          pickTarget(ctx);
+          state = 'walk';
+          timer = 4 + rand() * 5;
+        }
+      } else {
+        neckPivot.rotation.x = THREE.MathUtils.lerp(neckPivot.rotation.x, 0.05 + Math.sin(t * 4 + phase) * 0.05, dt * 4);
+        const dx = target.x - pos.x;
+        const dz = target.z - pos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 0.8 || timer <= 0) {
+          state = 'graze';
+          timer = 3 + rand() * 5;
+        } else {
+          const wantYaw = Math.atan2(dx, dz);
+          let dy = wantYaw - yaw;
+          while (dy > Math.PI) dy -= Math.PI * 2;
+          while (dy < -Math.PI) dy += Math.PI * 2;
+          yaw += dy * Math.min(1, dt * 3.5);
+          const spd = 2.4;
+          pos.x += (dx / dist) * spd * dt;
+          pos.z += (dz / dist) * spd * dt;
+          const stride = Math.sin(t * 6.5 + phase) * 0.42;
+          legs[0].rotation.x = stride;
+          legs[1].rotation.x = -stride;
+          legs[2].rotation.x = -stride;
+          legs[3].rotation.x = stride;
+        }
+      }
+      pos.y = ctx.groundAt(pos.x, pos.z);
+      g.position.copy(pos);
+      g.rotation.y = yaw;
+    },
+  };
+}
+
+/** Realistic fluffy meadow rabbit hopping among the wildflowers. */
+export function makeRabbit(rand: () => number): Creature {
+  const g = new THREE.Group();
+  const furCol = ['#e6dcd0', '#cbb69e', '#f5f0e8', '#b5997d'][Math.floor(rand() * 4)];
+  const furMat = new THREE.MeshPhysicalMaterial({ color: furCol, roughness: 0.9, sheen: 0.6 });
+  const pinkMat = new THREE.MeshStandardMaterial({ color: '#f2a2b0', roughness: 0.6 });
+  const darkMat = new THREE.MeshBasicMaterial({ color: '#1a1412' });
+
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), furMat);
+  body.scale.set(0.85, 0.88, 1.3);
+  body.position.y = 0.16;
+  body.castShadow = true;
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), furMat);
+  head.position.set(0, 0.27, 0.16);
+  head.castShadow = true;
+
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 5), pinkMat);
+  nose.position.set(0, 0.26, 0.27);
+
+  const tail = new THREE.Mesh(new THREE.SphereGeometry(0.06, 7, 6), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95 }));
+  tail.position.set(0, 0.18, -0.2);
+
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.14, 4, 6), furMat);
+    ear.position.set(side * 0.045, 0.4, 0.13);
+    ear.rotation.z = -side * 0.2;
+    ear.rotation.x = -0.2;
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 5), darkMat);
+    eye.position.set(side * 0.065, 0.29, 0.23);
+    g.add(ear, eye);
+  }
+  g.add(body, head, nose, tail);
+
+  const pos = new THREE.Vector3((rand() - 0.5) * 65, 0, (rand() - 0.5) * 65);
+  const from = pos.clone();
+  const target = pos.clone();
+  let hop = 0;
+  let hopping = false;
+  let wait = 1 + rand() * 3.5;
+  let yaw = rand() * Math.PI * 2;
+  let init = false;
+
+  const pickSpot = (ctx: CreatureContext) => {
+    if (ctx.flowerSpots.length && rand() < 0.75) {
+      const f = ctx.pick(ctx.flowerSpots);
+      target.set(f.x + (rand() - 0.5) * 2, 0, f.z + (rand() - 0.5) * 2);
+    } else {
+      target.set(pos.x + (rand() - 0.5) * 8, 0, pos.z + (rand() - 0.5) * 8);
+    }
+    target.x = THREE.MathUtils.clamp(target.x, ctx.bounds.minX + 6, ctx.bounds.maxX - 6);
+    target.z = THREE.MathUtils.clamp(target.z, ctx.bounds.minZ + 6, ctx.bounds.maxZ - 6);
+    target.y = ctx.groundAt(target.x, target.z);
+  };
+
+  return {
+    object: g,
+    tick: (t, dt, ctx) => {
+      if (!init) {
+        init = true;
+        pos.y = ctx.groundAt(pos.x, pos.z);
+        g.position.copy(pos);
+      }
+      if (hopping) {
+        hop = Math.min(1, hop + dt * 2.1);
+        pos.lerpVectors(from, target, hop);
+        const arc = Math.sin(hop * Math.PI) * 0.42;
+        g.position.set(pos.x, ctx.groundAt(pos.x, pos.z) + arc, pos.z);
+        g.rotation.x = Math.cos(hop * Math.PI) * -0.25;
+        if (hop >= 1) {
+          hopping = false;
+          wait = 1.5 + rand() * 4;
+          g.rotation.x = 0;
+        }
+      } else {
+        wait -= dt;
+        g.position.y = ctx.groundAt(pos.x, pos.z) + Math.abs(Math.sin(t * 5)) * 0.01;
+        if (wait <= 0) {
+          from.copy(pos);
+          pickSpot(ctx);
+          yaw = Math.atan2(target.x - from.x, target.z - from.z);
+          g.rotation.y = yaw;
+          hop = 0;
+          hopping = true;
+        }
+      }
+    },
+  };
+}
+
+/** Graceful white swan gliding along the mountain brook. */
+export function makeSwan(rand: () => number, waterPath: readonly { x: number; z: number }[], waterY: number): Creature {
+  const g = new THREE.Group();
+  const featherMat = new THREE.MeshPhysicalMaterial({ color: '#fbfaf7', roughness: 0.48, sheen: 0.65 });
+  const beakMat = new THREE.MeshStandardMaterial({ color: '#e67e22', roughness: 0.35 });
+  const darkMat = new THREE.MeshBasicMaterial({ color: '#1b1715' });
+
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), featherMat);
+  body.scale.set(0.85, 0.72, 1.55);
+  body.position.y = 0.12;
+  body.castShadow = true;
+
+  for (const side of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), featherMat);
+    wing.scale.set(0.32, 0.58, 1.35);
+    wing.position.set(side * 0.18, 0.22, -0.04);
+    wing.rotation.z = side * 0.2;
+    g.add(wing);
+  }
+
+  // Graceful S-curved neck
+  const neck1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.34, 4, 8), featherMat);
+  neck1.position.set(0, 0.38, 0.34);
+  neck1.rotation.x = -0.25;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 7), featherMat);
+  head.scale.set(0.85, 0.85, 1.25);
+  head.position.set(0, 0.58, 0.38);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.11, 5), beakMat);
+  beak.rotation.x = Math.PI / 2;
+  beak.position.set(0, 0.565, 0.49);
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.012, 5, 4), darkMat);
+    eye.position.set(side * 0.055, 0.59, 0.42);
+    g.add(eye);
+  }
+  g.add(body, neck1, head, beak);
+
+  let u = 0.2 + rand() * 0.6;
+  let dir = rand() < 0.5 ? 1 : -1;
+  const speed = 0.012 + rand() * 0.008;
+  const phase = rand() * 10;
+
+  return {
+    object: g,
+    tick: (t, dt) => {
+      if (waterPath.length < 2) return;
+      u += dir * speed * dt;
+      if (u > 0.85) {
+        u = 0.85;
+        dir = -1;
+      } else if (u < 0.15) {
+        u = 0.15;
+        dir = 1;
+      }
+      const fIdx = u * (waterPath.length - 1);
+      const i0 = Math.floor(fIdx);
+      const i1 = Math.min(waterPath.length - 1, i0 + 1);
+      const frac = fIdx - i0;
+      const p0 = waterPath[i0];
+      const p1 = waterPath[i1];
+      const px = THREE.MathUtils.lerp(p0.x, p1.x, frac);
+      const pz = THREE.MathUtils.lerp(p0.z, p1.z, frac);
+      g.position.set(px, waterY + Math.sin(t * 2.2 + phase) * 0.025, pz);
+      const dx = (p1.x - p0.x) * dir;
+      const dz = (p1.z - p0.z) * dir;
+      if (Math.hypot(dx, dz) > 0.001) g.rotation.y = Math.atan2(dx, dz);
+      g.rotation.z = Math.sin(t * 1.8 + phase) * 0.04;
     },
   };
 }

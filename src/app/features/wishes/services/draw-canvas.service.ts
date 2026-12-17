@@ -8,7 +8,7 @@ export class DrawCanvasService {
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
   private drawing = false;
-  private drawColor = '#e9cf9c';
+  private drawColor = '#b8862d';
   private lastPt: { x: number; y: number } | null = null;
   private fitTimer: ReturnType<typeof setTimeout> | null = null;
 

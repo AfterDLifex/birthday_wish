@@ -480,16 +480,30 @@ export function makeCastle(): THREE.Group {
     roughness: 0.2,
   });
 
-  // 1. Stone foundation terrace & retaining wall
-  const terrace = new THREE.Mesh(new THREE.BoxGeometry(26, 2.2, 22), stoneTrimMat);
+  // 1. Grand two-tier stone foundation terrace & retaining wall
+  const terrace = new THREE.Mesh(new THREE.BoxGeometry(34, 2.2, 25), stoneTrimMat);
   terrace.position.set(0, 0.6, 0);
   terrace.receiveShadow = true;
   terrace.castShadow = true;
   g.add(terrace);
 
-  // 2. Main Great Hall Keep (two tiers + pitched gable roof)
-  const keep = new THREE.Mesh(new THREE.BoxGeometry(13, 10.5, 10.5), stoneMat);
-  keep.position.set(0, 6.8, -0.5);
+  // carved stone front balustrade railings (leaving grand staircase opening in center)
+  for (const side of [-1, 1]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.2, 0.45), stoneTrimMat);
+    rail.position.set(side * 9.6, 2.45, 11.8);
+    rail.castShadow = true;
+    g.add(rail);
+    for (let b = 0; b < 7; b++) {
+      const baluster = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.72, 8), stoneMat);
+      baluster.position.set(side * (4.3 + b * 1.75), 2.02, 11.8);
+      baluster.castShadow = true;
+      g.add(baluster);
+    }
+  }
+
+  // 2. Main Great Hall Keep (two tiers + pitched gable roof + rose window)
+  const keep = new THREE.Mesh(new THREE.BoxGeometry(14, 11.2, 11), stoneMat);
+  keep.position.set(0, 7.1, -0.5);
   keep.castShadow = true;
   keep.receiveShadow = true;
   g.add(keep);
@@ -497,64 +511,99 @@ export function makeCastle(): THREE.Group {
   // stone corner buttresses
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      const but = new THREE.Mesh(new THREE.BoxGeometry(1.1, 10.8, 1.1), stoneTrimMat);
-      but.position.set(sx * 6.5, 6.8, -0.5 + sz * 5.2);
+      const but = new THREE.Mesh(new THREE.BoxGeometry(1.2, 11.5, 1.2), stoneTrimMat);
+      but.position.set(sx * 7.0, 7.1, -0.5 + sz * 5.4);
       but.castShadow = true;
       but.receiveShadow = true;
       g.add(but);
     }
   }
 
-  // Upper palace sanctuary tier
-  const upper = new THREE.Mesh(new THREE.BoxGeometry(8.2, 5.2, 7.6), stoneMat);
-  upper.position.set(0, 14.5, -0.8);
+  // Upper palace sanctuary tier + stained-glass rose window
+  const upper = new THREE.Mesh(new THREE.BoxGeometry(9.2, 5.8, 8.2), stoneMat);
+  upper.position.set(0, 15.2, -0.8);
   upper.castShadow = true;
   upper.receiveShadow = true;
   g.add(upper);
 
-  const upperRoof = new THREE.Mesh(new THREE.ConeGeometry(6.2, 4.4, 4), roofCrimson);
+  const upperRoof = new THREE.Mesh(new THREE.ConeGeometry(7.0, 5.2, 4), roofCrimson);
   upperRoof.rotation.y = Math.PI / 4;
-  upperRoof.position.set(0, 19.3, -0.8);
+  upperRoof.position.set(0, 20.6, -0.8);
   upperRoof.castShadow = true;
   g.add(upperRoof);
 
-  const spireFinial = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 10), goldMat);
-  spireFinial.position.set(0, 21.7, -0.8);
+  const spireFinial = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), goldMat);
+  spireFinial.position.set(0, 23.4, -0.8);
   g.add(spireFinial);
+
+  const roseRing = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.14, 8, 24), stoneTrimMat);
+  roseRing.position.set(0, 15.8, 3.35);
+  const roseGlass = new THREE.Mesh(
+    new THREE.CircleGeometry(1.1, 24),
+    new THREE.MeshStandardMaterial({
+      color: '#ffd996',
+      emissive: '#ff9e66',
+      emissiveIntensity: 1.9,
+      roughness: 0.2,
+    }),
+  );
+  roseGlass.position.set(0, 15.8, 3.33);
+  g.add(roseRing, roseGlass);
 
   // Battlements (crenellations) along keep parapet
   for (let i = -5; i <= 5; i++) {
-    for (const zOff of [-5.8, 4.8]) {
-      const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.9, 0.55), stoneTrimMat);
-      merlon.position.set(i * 1.15, 12.4, zOff);
+    for (const zOff of [-6.0, 5.0]) {
+      const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.95, 0.58), stoneTrimMat);
+      merlon.position.set(i * 1.24, 13.1, zOff);
       merlon.castShadow = true;
       g.add(merlon);
     }
   }
 
-  // 3. Flanking Curtain Walls
+  // 3. Flanking Palatial Cloister Wings + Curtain Walls
   for (const side of [-1, 1]) {
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(5.5, 7.5, 2.2), stoneMat);
-    wall.position.set(side * 8.8, 5.3, 4.2);
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(7.2, 7.6, 8.2), stoneMat);
+    wing.position.set(side * 10.6, 5.3, -1.2);
+    wing.castShadow = true;
+    wing.receiveShadow = true;
+    g.add(wing);
+
+    const wingRoof = new THREE.Mesh(new THREE.ConeGeometry(5.6, 3.4, 4), roofSlate);
+    wingRoof.rotation.y = Math.PI / 4;
+    wingRoof.position.set(side * 10.6, 10.7, -1.2);
+    wingRoof.castShadow = true;
+    g.add(wingRoof);
+
+    // arched colonnade windows on each wing
+    for (const wx of [-1.8, 1.8]) {
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.45), winGlowMat);
+      win.position.set(side * 10.6 + wx, 6.4, 2.95);
+      g.add(win);
+    }
+
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(6.8, 6.8, 2.0), stoneMat);
+    wall.position.set(side * 10.2, 4.9, 5.6);
     wall.castShadow = true;
     wall.receiveShadow = true;
     g.add(wall);
-    for (let m = -1; m <= 1; m++) {
-      const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.6), stoneTrimMat);
-      merlon.position.set(side * 8.8 + m * 1.6, 9.5, 5.0);
+    for (let m = -2; m <= 2; m++) {
+      const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.55), stoneTrimMat);
+      merlon.position.set(side * 10.2 + m * 1.35, 8.7, 6.3);
       g.add(merlon);
     }
   }
 
-  // 4. Grand Towers (4 main corners + 2 tall rear citadel towers + 2 gatehouse turrets)
+  // 4. Nine Grand Towers (4 outer bastions, 2 gatehouse turrets, 2 wing spires, 1 soaring central cathedral spire)
   const towerSpecs: { x: number; z: number; r: number; h: number; roofH: number; slate: boolean; flagColor: string }[] = [
-    { x: -11.2, z: 5.5, r: 2.3, h: 12.5, roofH: 4.8, slate: false, flagColor: '#ff8fb8' },
-    { x: 11.2, z: 5.5, r: 2.3, h: 12.5, roofH: 4.8, slate: false, flagColor: '#ffd166' },
-    { x: -9.5, z: -6.8, r: 2.5, h: 15.5, roofH: 5.4, slate: true, flagColor: '#8b95f0' },
-    { x: 9.5, z: -6.8, r: 2.5, h: 15.5, roofH: 5.4, slate: true, flagColor: '#5fe0c0' },
-    { x: -3.2, z: 5.2, r: 1.45, h: 13.0, roofH: 3.8, slate: true, flagColor: '#ff8fb8' },
-    { x: 3.2, z: 5.2, r: 1.45, h: 13.0, roofH: 3.8, slate: true, flagColor: '#ffd166' },
-    { x: 0, z: -8.6, r: 2.8, h: 18.0, roofH: 6.2, slate: false, flagColor: '#ffd166' },
+    { x: -15.0, z: 7.4, r: 2.4, h: 12.8, roofH: 5.0, slate: false, flagColor: '#ff8fb8' },
+    { x: 15.0, z: 7.4, r: 2.4, h: 12.8, roofH: 5.0, slate: false, flagColor: '#ffd166' },
+    { x: -14.2, z: -7.8, r: 2.6, h: 16.5, roofH: 5.8, slate: true, flagColor: '#8b95f0' },
+    { x: 14.2, z: -7.8, r: 2.6, h: 16.5, roofH: 5.8, slate: true, flagColor: '#5fe0c0' },
+    { x: -8.2, z: -6.4, r: 1.9, h: 19.0, roofH: 6.0, slate: false, flagColor: '#ff8fb8' },
+    { x: 8.2, z: -6.4, r: 1.9, h: 19.0, roofH: 6.0, slate: false, flagColor: '#ffd166' },
+    { x: -3.5, z: 5.6, r: 1.55, h: 14.2, roofH: 4.4, slate: true, flagColor: '#ff8fb8' },
+    { x: 3.5, z: 5.6, r: 1.55, h: 14.2, roofH: 4.4, slate: true, flagColor: '#ffd166' },
+    { x: 0, z: -9.6, r: 3.1, h: 22.0, roofH: 7.6, slate: false, flagColor: '#ffd166' },
   ];
 
   const flags: THREE.Mesh[] = [];
@@ -660,21 +709,63 @@ export function makeCastle(): THREE.Group {
     g.add(banner, rod);
   });
 
-  // 6. Grand Staircase & Courtyard Lanterns
+  // 6. Grand Staircase with Royal Crimson Runner & Courtyard Lanterns
+  const carpetMat = new THREE.MeshPhysicalMaterial({ color: '#9e2b44', roughness: 0.72, sheen: 0.8 });
   for (let i = 0; i < 6; i++) {
     const w = 4.6 + i * 0.65;
     const step = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, 1.05), stoneTrimMat);
-    step.position.set(0, 1.55 - i * 0.28, 11.4 + i * 0.92);
+    step.position.set(0, 1.55 - i * 0.28, 12.0 + i * 0.92);
     step.receiveShadow = true;
     step.castShadow = true;
     g.add(step);
+    const runner = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.04, 1.06), carpetMat);
+    runner.position.set(0, 1.71 - i * 0.28, 12.0 + i * 0.92);
+    runner.receiveShadow = true;
+    g.add(runner);
+  }
+  const plazaCarpet = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.04, 7.2), carpetMat);
+  plazaCarpet.position.set(0, 1.72, 8.4);
+  plazaCarpet.receiveShadow = true;
+  g.add(plazaCarpet);
+
+  // Twin Marble Courtyard Fountains with shimmering water & plumes
+  const fountainWaterMat = new THREE.MeshPhysicalMaterial({
+    color: '#5ec3e6',
+    roughness: 0.08,
+    metalness: 0.1,
+    transmission: 0.35,
+    transparent: true,
+    opacity: 0.88,
+  });
+  const plumes: THREE.Mesh[] = [];
+  for (const side of [-1, 1]) {
+    const fx = side * 7.6;
+    const fz = 8.4;
+    const basin = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.95, 0.55, 18), stoneMat);
+    basin.position.set(fx, 1.95, fz);
+    basin.castShadow = true;
+    basin.receiveShadow = true;
+    const pool = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.55, 0.14, 18), fountainWaterMat);
+    pool.position.set(fx, 2.2, fz);
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 1.3, 12), stoneTrimMat);
+    pedestal.position.set(fx, 2.6, fz);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.35, 0.32, 14), stoneMat);
+    bowl.position.set(fx, 3.25, fz);
+    const plume = new THREE.Mesh(
+      new THREE.ConeGeometry(0.32, 1.15, 10, 1, true),
+      new THREE.MeshBasicMaterial({ color: '#ddf6ff', transparent: true, opacity: 0.58, side: THREE.DoubleSide }),
+    );
+    plume.rotation.x = Math.PI;
+    plume.position.set(fx, 3.85, fz);
+    plumes.push(plume);
+    g.add(basin, pool, pedestal, bowl, plume);
   }
 
-  // wrought-iron glowing lanterns on stone posts flanking the steps
+  // wrought-iron glowing lanterns on stone posts flanking the steps & terrace
   for (const side of [-1, 1]) {
-    for (const zPos of [10.6, 15.6]) {
+    for (const zPos of [11.4, 16.4]) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.4, 0.65), stoneTrimMat);
-      post.position.set(side * (zPos > 13 ? 4.2 : 2.9), zPos > 13 ? 0.7 : 1.9, zPos);
+      post.position.set(side * (zPos > 13 ? 4.3 : 3.0), zPos > 13 ? 0.7 : 1.9, zPos);
       const ironStand = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.9, 6), ironMat);
       ironStand.position.set(post.position.x, post.position.y + 1.1, zPos);
       const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), winGlowMat);
@@ -684,25 +775,35 @@ export function makeCastle(): THREE.Group {
   }
 
   g.userData['flags'] = flags;
+  g.userData['plumes'] = plumes;
   return g;
 }
 
-/** Animates the castle flags waving gently in the mountain breeze. */
+/** Animates the castle flags waving and courtyard fountain spray. */
 export function tickCastle(castle: THREE.Group, t: number): void {
   const flags = castle.userData['flags'] as THREE.Mesh[] | undefined;
-  if (!flags) return;
-  for (const flag of flags) {
-    const base = flag.userData['basePos'] as Float32Array;
-    const phase = (flag.userData['phase'] as number) || 0;
-    const pos = flag.geometry.attributes['position'] as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) {
-      const x = base[i * 3];
-      const y = base[i * 3 + 1];
-      const amp = (x / 1.7) * 0.24;
-      pos.setZ(i, Math.sin(t * 4.5 - x * 3.2 + phase) * amp);
-      pos.setY(i, y + Math.cos(t * 3.1 - x * 2.4 + phase) * amp * 0.35);
+  if (flags) {
+    for (const flag of flags) {
+      const base = flag.userData['basePos'] as Float32Array;
+      const phase = (flag.userData['phase'] as number) || 0;
+      const pos = flag.geometry.attributes['position'] as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) {
+        const x = base[i * 3];
+        const y = base[i * 3 + 1];
+        const amp = (x / 1.7) * 0.24;
+        pos.setZ(i, Math.sin(t * 4.5 - x * 3.2 + phase) * amp);
+        pos.setY(i, y + Math.cos(t * 3.1 - x * 2.4 + phase) * amp * 0.35);
+      }
+      pos.needsUpdate = true;
     }
-    pos.needsUpdate = true;
+  }
+  const plumes = castle.userData['plumes'] as THREE.Mesh[] | undefined;
+  if (plumes) {
+    plumes.forEach((p, i) => {
+      const pulse = 1 + Math.sin(t * 7.5 + i * 2) * 0.08;
+      p.scale.set(pulse, 0.94 + Math.cos(t * 9 + i) * 0.1, pulse);
+      p.rotation.y = t * 1.6;
+    });
   }
 }
 

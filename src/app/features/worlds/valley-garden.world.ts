@@ -147,14 +147,14 @@ export const valleyGardenWorld: WorldDefinition = {
         if (deckY > h) h = deckY;
       }
 
-      // walkable castle steps and forecourt terrace
+      // walkable castle steps and grand forecourt terrace
       const cx = x - castleX;
       const cz = z - castleZ;
-      if (Math.abs(cx) < 12.8 && cz >= -5 && cz <= 10.6) {
+      if (Math.abs(cx) < 16.8 && cz >= -6 && cz <= 12.1) {
         const terraceY = castleBaseY + 1.7;
         if (terraceY > h) h = terraceY;
-      } else if (Math.abs(cx) < 3.9 && cz > 10.6 && cz <= 16.5) {
-        const tStep = 1 - (cz - 10.6) / 5.9;
+      } else if (Math.abs(cx) < 4.1 && cz > 12.1 && cz <= 17.5) {
+        const tStep = 1 - (cz - 12.1) / 5.4;
         const stepY = castleBaseY + tStep * 1.7;
         if (stepY > h) h = stepY;
       }
@@ -213,7 +213,7 @@ export const valleyGardenWorld: WorldDefinition = {
     const inMeadow = (x: number, z: number) => {
       const d = distToStream(x, z, stream);
       const h = terrainHeightAt(x, z);
-      const nearCastle = Math.abs(x - castleX) < 15 && Math.abs(z - castleZ) < 16;
+      const nearCastle = Math.abs(x - castleX) < 18 && Math.abs(z - castleZ) < 16;
       return d > 4.6 && h > -1.5 && h < 14.5 && !nearCastle;
     };
 
@@ -224,7 +224,7 @@ export const valleyGardenWorld: WorldDefinition = {
         const x = zone.x + Math.cos(a) * rr;
         const z = zone.z + Math.sin(a) * rr;
         if (!inMeadow(x, z)) return null;
-        if (Math.hypot(x, z - 12) < 5.5) return null;
+        if (Math.hypot(x, z - 12) < 2.2) return null;
         return { x, z };
       };
     };
@@ -245,6 +245,28 @@ export const valleyGardenWorld: WorldDefinition = {
         flowerSpotsAll.push(...res.headPositions);
       });
     });
+
+    // Dense close-range foreground flower carpet around spawn (0, 12) and the brook/castle approach
+    for (const typeId of ['rose', 'daisy', 'tulip', 'lavender', 'sunflower']) {
+      const type = FLOWER_TYPES.find((f) => f.id === typeId)!;
+      const res = kit.scatterFlowers(ctx.scene, {
+        type,
+        count: Math.round(95 * densityMult),
+        rand,
+        place: () => {
+          const a = rand() * Math.PI * 2;
+          const rr = 2.1 + Math.sqrt(rand()) * 17;
+          const x = Math.cos(a) * rr;
+          const z = 12 + Math.sin(a) * rr;
+          if (!inMeadow(x, z)) return null;
+          return { x, z };
+        },
+        groundAt: terrainHeightAt,
+        scale: [0.95, 1.65],
+        envUniforms,
+      });
+      flowerSpotsAll.push(...res.headPositions);
+    }
     ctx.addFlowerSpots(flowerSpotsAll);
 
     /* ------------------------------- grass ----------------------------------- */
@@ -416,11 +438,19 @@ export const valleyGardenWorld: WorldDefinition = {
     /* -------------------------------- creatures ------------------------------- */
 
     const butterflyPalette = ['#ff8fa3', '#ffd166', '#c58bf0', '#7fd8ff', '#ff9e6d', '#f7f7f7'];
-    for (let i = 0; i < Math.round(22 * (isEco ? 0.7 : 1)); i++) ctx.addCreature(kit.makeButterfly(rand, butterflyPalette));
-    for (let i = 0; i < Math.round(16 * (isEco ? 0.7 : 1)); i++) ctx.addCreature(kit.makeBee(rand));
-    for (let i = 0; i < Math.round(8 * (isEco ? 0.75 : 1)); i++) ctx.addCreature(kit.makeDragonfly(rand));
-    for (let i = 0; i < Math.round(14 * (isEco ? 0.7 : 1)); i++) ctx.addCreature(kit.makeLadybug(rand));
-    for (let i = 0; i < 7; i++) ctx.addCreature(kit.makeBird(rand, ['#4a4a55', '#7a5c48', '#5b6b8c'][i % 3]));
+    for (let i = 0; i < Math.round(28 * (isEco ? 0.72 : 1)); i++) ctx.addCreature(kit.makeButterfly(rand, butterflyPalette));
+    for (let i = 0; i < Math.round(20 * (isEco ? 0.72 : 1)); i++) ctx.addCreature(kit.makeBee(rand));
+    for (let i = 0; i < Math.round(10 * (isEco ? 0.75 : 1)); i++) ctx.addCreature(kit.makeDragonfly(rand));
+    for (let i = 0; i < Math.round(16 * (isEco ? 0.72 : 1)); i++) ctx.addCreature(kit.makeLadybug(rand));
+
+    // Realistic wildlife: soaring & low-gliding birds, grazing deer/fawns, hopping rabbits, brook swans
+    const birdColors = ['#4a4a55', '#7a5c48', '#5b6b8c', '#d8dee9', '#8b5e46'];
+    for (let i = 0; i < 8; i++) ctx.addCreature(kit.makeBird(rand, birdColors[i % birdColors.length], false));
+    for (let i = 0; i < (isEco ? 5 : 9); i++) ctx.addCreature(kit.makeBird(rand, birdColors[(i + 2) % birdColors.length], true));
+
+    for (let i = 0; i < (isEco ? 3 : 5); i++) ctx.addCreature(kit.makeDeer(rand, i % 2 === 1));
+    for (let i = 0; i < (isEco ? 4 : 8); i++) ctx.addCreature(kit.makeRabbit(rand));
+    for (let i = 0; i < (isEco ? 2 : 4); i++) ctx.addCreature(kit.makeSwan(rand, stream, WATER_Y));
   },
 };
 

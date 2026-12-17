@@ -7,12 +7,22 @@
 
 <app-floating-actions></app-floating-actions>
 
-@if (activeTab() !== 'valley') {
-  <button class="worlds-home" type="button" (click)="setTab('valley')">✦ Vale</button>
-}
+<div class="wrapper" [class.is-vale]="activeTab() === 'valley'">
+  <nav class="tab-strip" aria-label="Vale and chapters">
+    @for (t of tabs; track t.id) {
+      <button
+        class="tab"
+        type="button"
+        [class.active]="activeTab() === t.id"
+        (click)="setTab(t.id, $any($event.currentTarget))"
+      >
+        <svg class="icon"><use [attr.href]="'#' + t.icon"/></svg>
+        <span>{{ t.label }}</span>
+      </button>
+    }
+  </nav>
 
-<div class="wrapper">
-  <div class="glass-panel">
+  <div class="glass-panel" [class.glass-panel-vale]="activeTab() === 'valley'">
 
     <section id="hub" class="tab-pane" [class.show]="activeTab() === 'hub'">
       <app-world-hub (visit)="setTab($event)"></app-world-hub>
@@ -58,12 +68,12 @@
       @defer (when activeTab() === 'valley') {
         <app-worlds-shell (visit)="setTab($event)" (home)="setTab('hub')"></app-worlds-shell>
       } @placeholder {
-        <div class="wsh-loading">Entering the valley…</div>
+        <div class="wsh-loading">Entering Princess’s Vale…</div>
       }
     </section>
 
   </div>
-  <div class="footer-deco">Made with starlight ✦ for Rishika</div>
+  <div class="footer-deco">Crafted in the sunlit Vale ✦ for Rishika</div>
 </div>
 
 <div id="toast" role="status" aria-live="polite"></div>

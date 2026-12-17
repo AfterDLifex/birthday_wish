@@ -25,8 +25,10 @@ const INTRO_KEY = 'rishika_intro_opened';
 const SEEN_KEY = 'rishika_worlds_seen';
 
 const TABS = [
+  { id: 'valley', icon: 'i-flower', label: '3D Vale' },
+  { id: 'hub', icon: 'i-sparkle', label: 'World Map' },
   { id: 'story', icon: 'i-book', label: 'Story' },
-  { id: 'connection', icon: 'i-link', label: 'Our Connection' },
+  { id: 'connection', icon: 'i-link', label: 'Our Story' },
   { id: 'poems', icon: 'i-poem', label: 'Poems' },
   { id: 'games', icon: 'i-game', label: 'Games' },
   { id: 'wishes', icon: 'i-heart', label: 'Wishes' },
@@ -34,7 +36,6 @@ const TABS = [
   { id: 'special', icon: 'i-cake', label: 'Special' },
   { id: 'universe', icon: 'i-star', label: 'Universe' },
   { id: 'vow', icon: 'i-seal', label: 'Vow' },
-  { id: 'valley', icon: 'i-flower', label: 'Valley' },
 ] as const;
 
 @Component({
@@ -128,7 +129,7 @@ export class App implements AfterViewInit, OnDestroy {
     setTimeout(() => {
       if (!this.audio.isPlaying()) this.floating()?.toggleAudio();
     }, 400);
-    setTimeout(() => this.toast.show('Welcome to her sky ✦'), 1200);
+    setTimeout(() => this.toast.show("Welcome to Princess's Vale ✦"), 1200);
     setTimeout(() => this.games.rebuildAll(), 800);
   }
 
