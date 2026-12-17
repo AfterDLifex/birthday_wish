@@ -48,12 +48,12 @@ interface ZoneDef extends WorldZone {
 }
 
 const ZONES: ZoneDef[] = [
-  { id: 'meadow', name: 'Flower Crown Meadow', x: 0, z: 12, radius: 30, flowerMix: ['daisy', 'tulip', 'rose'], density: 560 },
-  { id: 'roses', name: 'Rose Terrace', x: -62, z: 28, radius: 26, flowerMix: ['rose', 'rose', 'lavender', 'tulip'], density: 500 },
-  { id: 'sunflowers', name: 'Sunflower Field', x: 66, z: -28, radius: 28, flowerMix: ['sunflower', 'sunflower', 'daisy'], density: 400 },
-  { id: 'brook', name: 'Brookside Bridge', x: -12, z: -34, radius: 22, flowerMix: ['daisy', 'lavender', 'tulip'], density: 360 },
-  { id: 'pines', name: 'Pine Grove', x: -8, z: 92, radius: 30, flowerMix: ['lavender', 'daisy', 'rose'], density: 340 },
-  { id: 'castle', name: "Princess's Castle", x: 20, z: -102, radius: 32, flowerMix: ['rose', 'tulip'], density: 240 },
+  { id: 'meadow', name: 'Flower Crown Meadow', x: 0, z: 12, radius: 30, flowerMix: ['daisy', 'tulip', 'rose'], density: 720 },
+  { id: 'roses', name: 'Rose Terrace', x: -62, z: 28, radius: 26, flowerMix: ['rose', 'rose', 'lavender', 'tulip'], density: 640 },
+  { id: 'sunflowers', name: 'Sunflower Field', x: 66, z: -28, radius: 28, flowerMix: ['sunflower', 'sunflower', 'daisy'], density: 520 },
+  { id: 'brook', name: 'Brookside Bridge', x: -12, z: -34, radius: 22, flowerMix: ['daisy', 'lavender', 'tulip'], density: 480 },
+  { id: 'pines', name: 'Pine Grove', x: -8, z: 92, radius: 30, flowerMix: ['lavender', 'daisy', 'rose'], density: 440 },
+  { id: 'castle', name: "Princess's Castle", x: 20, z: -102, radius: 32, flowerMix: ['rose', 'tulip'], density: 320 },
 ];
 
 /* Glowing doorways — walk into one and press E (or tap) to visit that feature. */
