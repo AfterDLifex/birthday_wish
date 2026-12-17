@@ -18,6 +18,7 @@ interface World {
 }
 
 const CHAPTERS: World[] = [
+  { id: 'valley', icon: 'i-flower', title: 'Valley of Blooms', desc: 'A real place you can walk through — a mountain valley carpeted with flowers, butterflies, bees and a cold brook.', meta: 'Real world · 3D', scene: 'meadow', accent: '#7dd87d' },
   { id: 'story', icon: 'i-book', title: 'Birthday Story', desc: 'How it all began — the first hello, the first spark.', meta: 'The origin', scene: 'book', accent: '#f0a3b8' },
   { id: 'connection', icon: 'i-link', title: 'Our Story', desc: 'The chapters of us, told slowly, kept forever.', meta: 'Chapters', scene: 'orbit', accent: '#8b95f0' },
   { id: 'poems', icon: 'i-poem', title: 'Poems', desc: 'Verses written for quiet nights and loud hearts.', meta: 'Five verses', scene: 'verses', accent: '#c58bf0' },
