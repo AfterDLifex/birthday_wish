@@ -339,7 +339,7 @@ export const valleyGardenWorld: WorldDefinition = {
     /* ------------------------------- grass ----------------------------------- */
 
     kit.scatterGrass(ctx.scene, {
-      count: Math.round(3200 * densityMult),
+      count: Math.round(4200 * densityMult),
       rand,
       place: () => {
         const a = rand() * Math.PI * 2;
@@ -358,7 +358,7 @@ export const valleyGardenWorld: WorldDefinition = {
 
     const placedTrees: { x: number; z: number }[] = [];
     kit.scatterBroadleaf(ctx.scene, {
-      count: Math.round(58 * (isEco ? 0.75 : 1)),
+      count: Math.round(74 * (isEco ? 0.75 : 1)),
       rand,
       minDist: 7.5,
       placed: placedTrees,
@@ -376,7 +376,7 @@ export const valleyGardenWorld: WorldDefinition = {
     });
 
     kit.scatterPines(ctx.scene, {
-      count: Math.round(105 * (isEco ? 0.72 : 1)),
+      count: Math.round(130 * (isEco ? 0.72 : 1)),
       rand,
       minDist: 6.2,
       placed: placedTrees,
@@ -395,7 +395,7 @@ export const valleyGardenWorld: WorldDefinition = {
 
     // boulders in the valley + riverbanks
     kit.scatterRocks(ctx.scene, {
-      count: Math.round(68 * (isEco ? 0.75 : 1)),
+      count: Math.round(86 * (isEco ? 0.75 : 1)),
       rand,
       place: () => {
         if (rand() < 0.35) {
