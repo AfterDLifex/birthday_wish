@@ -1,0 +1,36 @@
+<div class="wsh" [style.--accent]="def()?.accent || '#7dd87d'">
+  <div #host class="wsh-canvas"></div>
+
+  <div class="wsh-top">
+    <button class="wsh-back" type="button" (click)="back.emit()">✦ Worlds</button>
+    <div class="wsh-title">
+      <span class="wsh-title-name">{{ def()?.title }}</span>
+      <span class="wsh-title-tag">{{ def()?.tagline }}</span>
+    </div>
+    @if (worlds.length > 1) {
+      <div class="wsh-picker">
+        @for (w of worlds; track w.id) {
+          <button class="wsh-chip" type="button" [class.on]="w.id === currentId()" (click)="loadWorld(w.id)">{{ w.title }}</button>
+        }
+      </div>
+    }
+  </div>
+
+  <div class="wsh-zone" [class.show]="!!zoneName()" aria-live="polite">{{ zoneName() }}</div>
+
+  @if (zones().length > 1) {
+    <div class="wsh-zones">
+      @for (z of zones(); track z.id) {
+        <button class="wsh-zone-chip" type="button" (click)="teleportZone(z)">{{ z.name }}</button>
+      }
+    </div>
+  }
+
+  <div class="wsh-hint">
+    @if (isTouch()) {
+      Left thumb walks · right thumb looks · pinch to zoom · chips below jump between places
+    } @else {
+      <b>WASD</b> or arrow keys to walk · <b>drag</b> to look · <b>scroll</b> to zoom · <b>click</b> the ground for petals · <b>shift</b> to run
+    }
+  </div>
+</div>
