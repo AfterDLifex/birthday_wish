@@ -438,10 +438,10 @@ export const valleyGardenWorld: WorldDefinition = {
     /* -------------------------------- creatures ------------------------------- */
 
     const butterflyPalette = ['#ff8fa3', '#ffd166', '#c58bf0', '#7fd8ff', '#ff9e6d', '#f7f7f7'];
-    for (let i = 0; i < Math.round(28 * (isEco ? 0.72 : 1)); i++) ctx.addCreature(kit.makeButterfly(rand, butterflyPalette));
-    for (let i = 0; i < Math.round(20 * (isEco ? 0.72 : 1)); i++) ctx.addCreature(kit.makeBee(rand));
-    for (let i = 0; i < Math.round(10 * (isEco ? 0.75 : 1)); i++) ctx.addCreature(kit.makeDragonfly(rand));
-    for (let i = 0; i < Math.round(16 * (isEco ? 0.72 : 1)); i++) ctx.addCreature(kit.makeLadybug(rand));
+    for (let i = 0; i < Math.round(36 * (isEco ? 0.72 : 1)); i++) ctx.addCreature(kit.makeButterfly(rand, butterflyPalette));
+    for (let i = 0; i < Math.round(26 * (isEco ? 0.72 : 1)); i++) ctx.addCreature(kit.makeBee(rand));
+    for (let i = 0; i < Math.round(12 * (isEco ? 0.75 : 1)); i++) ctx.addCreature(kit.makeDragonfly(rand));
+    for (let i = 0; i < Math.round(20 * (isEco ? 0.72 : 1)); i++) ctx.addCreature(kit.makeLadybug(rand));
 
     // Realistic wildlife: soaring & low-gliding birds, grazing deer/fawns, hopping rabbits, brook swans
     const birdColors = ['#4a4a55', '#7a5c48', '#5b6b8c', '#d8dee9', '#8b5e46'];
