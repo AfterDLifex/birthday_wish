@@ -193,16 +193,75 @@ export const FLOWER_TYPES: FlowerType[] = [
  * Returns null petals for styles that don't need them (none currently —
  * every style produces a head mesh; spike uses an ellipsoid).
  */
-function flowerHeadParts(type: FlowerType): { petals: THREE.BufferGeometry; center: THREE.BufferGeometry } {
+/**
+ * A single realistic petal: tapered toward the tip, cupped across its width,
+ * gently arched along its length. Vertex colors bake a root→tip lightening
+ * gradient so instance tinting still works on top.
+ */
+function petalGeometry(len: number, wid: number, curl: number): THREE.BufferGeometry {
+  const NU = 8;
+  const NV = 5;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const colors: number[] = [];
+  const index: number[] = [];
+  for (let iu = 0; iu <= NU; iu++) {
+    const u = iu / NU;
+    // width profile: fat middle, pointed tip, narrower base
+    const halfW = wid * Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(u * 1.12, 1))), 0.72) * (1 - u * 0.12);
+    for (let iv = 0; iv <= NV; iv++) {
+      const v = (iv / NV) * 2 - 1; // -1..1 across the petal
+      const x = v * halfW;
+      const y = u * len;
+      // cup: edges curl toward the viewer, midrib stays flat; arch along length
+      const z = curl * len * (v * v * 0.55 + Math.sin(u * Math.PI) * 0.18) + u * u * len * curl * 0.35;
+      positions.push(x, y, z);
+      uvs.push(iv / NV, u);
+      // gradient: deeper at the root, lighter toward the tip
+      const shade = 0.68 + u * 0.42;
+      colors.push(shade, shade, shade * 1.02);
+    }
+  }
+  for (let iu = 0; iu < NU; iu++) {
+    for (let iv = 0; iv < NV; iv++) {
+      const a = iu * (NV + 1) + iv;
+      const b = a + NV + 1;
+      index.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Fills a geometry's color attribute with a single color (for merged parts). */
+function paintGeometry(geo: THREE.BufferGeometry, color: THREE.Color): void {
+  const n = geo.attributes['position'].count;
+  const arr = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    arr[i * 3] = color.r;
+    arr[i * 3 + 1] = color.g;
+    arr[i * 3 + 2] = color.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+}
+
+function flowerHeadParts(type: FlowerType, rand: () => number): { petals: THREE.BufferGeometry; center: THREE.BufferGeometry } {
   const R = type.headSize;
   const parts: THREE.BufferGeometry[] = [];
 
-  const addPetal = (angle: number, tilt: number, ringR: number, len: number, wid: number, yBase = 0) => {
-    const petal = new THREE.SphereGeometry(1, 7, 5);
-    petal.scale(wid, len * 0.3, len);
-    petal.rotateX(-Math.PI / 2 + tilt);
-    petal.rotateY(angle);
-    petal.translate(Math.cos(angle) * ringR, yBase + len * 0.42, Math.sin(angle) * ringR);
+  const addPetal = (angle: number, tilt: number, ringR: number, len: number, wid: number, curl: number, yBase = 0) => {
+    const petal = petalGeometry(len, wid, curl);
+    // organic jitter — no two petals sit at a perfect angle
+    const ja = angle + (rand() - 0.5) * 0.14;
+    const jt = tilt + (rand() - 0.5) * 0.18;
+    petal.rotateX(-Math.PI / 2 + jt);
+    petal.rotateY(ja);
+    petal.translate(Math.cos(ja) * ringR, yBase + len * 0.35, Math.sin(ja) * ringR);
     parts.push(petal);
   };
 
@@ -211,10 +270,12 @@ function flowerHeadParts(type: FlowerType): { petals: THREE.BufferGeometry; cent
     const spike = new THREE.SphereGeometry(1, 8, 10);
     spike.scale(R * 0.62, R * 1.9, R * 0.62);
     spike.translate(0, R * 1.15, 0);
+    paintGeometry(spike, new THREE.Color('#ffffff'));
     parts.push(spike);
     const tip = new THREE.SphereGeometry(R * 0.5, 7, 6);
     tip.scale(1, 1.5, 1);
     tip.translate(0, R * 2.1, 0);
+    paintGeometry(tip, new THREE.Color('#ffffff'));
     parts.push(tip);
   } else {
     const ringR = R * 0.5;
@@ -222,44 +283,61 @@ function flowerHeadParts(type: FlowerType): { petals: THREE.BufferGeometry; cent
       // daisy: single airy ring of thin petals, slightly lifted
       for (let i = 0; i < type.petalCount; i++) {
         const a = (i / type.petalCount) * Math.PI * 2;
-        addPetal(a, 1.12, ringR * 0.4, type.petalLength, type.petalWidth * 0.5);
+        addPetal(a, 1.12, ringR * 0.4, type.petalLength, type.petalWidth * 0.55, 0.5);
       }
     } else if (type.style === 'cup') {
       // rose/tulip: outer ring flaring out + inner ring cupping upward
       for (let i = 0; i < type.petalCount; i++) {
         const a = (i / type.petalCount) * Math.PI * 2;
-        addPetal(a, 0.62, ringR * 0.5, type.petalLength, type.petalWidth);
+        addPetal(a, 0.62, ringR * 0.5, type.petalLength, type.petalWidth, 0.9);
       }
       const inner = Math.max(5, Math.round(type.petalCount * 0.66));
       for (let i = 0; i < inner; i++) {
         const a = ((i + 0.5) / inner) * Math.PI * 2;
-        addPetal(a, 0.28, ringR * 0.28, type.petalLength * 0.62, type.petalWidth * 0.8);
+        addPetal(a, 0.3, ringR * 0.3, type.petalLength * 0.6, type.petalWidth * 0.85, 1.1);
       }
     } else {
       // disc (sunflower): many narrow petals around a big center
       for (let i = 0; i < type.petalCount; i++) {
         const a = (i / type.petalCount) * Math.PI * 2;
-        addPetal(a, 1.18, ringR * 0.45, type.petalLength, type.petalWidth * 0.6);
+        addPetal(a, 1.18, ringR * 0.45, type.petalLength, type.petalWidth * 0.55, 0.45);
       }
     }
   }
 
   const petals = mergeAll(parts);
 
-  // center / disc / sepal — separate mesh so it keeps its own color
-  let center: THREE.BufferGeometry;
+  // center / disc — baked colors so sepals can be green while the heart keeps centerColor
+  const centerParts: THREE.BufferGeometry[] = [];
+  let heart: THREE.BufferGeometry;
   if (type.style === 'disc') {
-    center = new THREE.CylinderGeometry(R * 0.62, R * 0.66, R * 0.22, 12);
-    center.translate(0, R * 0.35, 0);
+    heart = new THREE.CylinderGeometry(R * 0.62, R * 0.66, R * 0.22, 12);
+    heart.translate(0, R * 0.35, 0);
   } else if (type.style === 'spike') {
-    center = new THREE.SphereGeometry(R * 0.42, 8, 6);
-    center.scale(1, 0.7, 1);
-    center.translate(0, R * 0.18, 0);
+    heart = new THREE.SphereGeometry(R * 0.42, 8, 6);
+    heart.scale(1, 0.7, 1);
+    heart.translate(0, R * 0.18, 0);
   } else {
-    center = new THREE.SphereGeometry(R * 0.55, 9, 7);
-    center.scale(1, 0.55, 1);
-    center.translate(0, R * 0.3, 0);
+    heart = new THREE.SphereGeometry(R * 0.55, 9, 7);
+    heart.scale(1, 0.55, 1);
+    heart.translate(0, R * 0.3, 0);
   }
+  paintGeometry(heart, new THREE.Color(type.centerColor));
+  centerParts.push(heart);
+
+  // green sepal star cupping the head — the detail that sells "real flower"
+  const sepalColor = new THREE.Color('#3f8f4f');
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + 0.3;
+    const sepal = new THREE.ConeGeometry(R * 0.16, R * 0.55, 5);
+    sepal.rotateX(Math.PI * 0.62);
+    sepal.rotateY(a);
+    sepal.translate(Math.cos(a) * R * 0.3, -R * 0.12, Math.sin(a) * R * 0.3);
+    paintGeometry(sepal, sepalColor);
+    centerParts.push(sepal);
+  }
+
+  const center = mergeAll(centerParts);
   return { petals, center };
 }
 
@@ -282,15 +360,15 @@ export interface ScatterFlowersOptions {
 
 /** Instanced flowers of one type — stem + petals + center as separate meshes. */
 export function scatterFlowers(scene: THREE.Scene, opts: ScatterFlowersOptions): ScatterResult {
-  const { petals: petalGeo, center: centerGeo } = flowerHeadParts(opts.type);
+  const { petals: petalGeo, center: centerGeo } = flowerHeadParts(opts.type, opts.rand);
   const stemGeo = new THREE.CylinderGeometry(0.022, 0.042, 1, 5);
   stemGeo.translate(0, 0.5, 0);
   // a small leaf partway up the stem
   const leafGeo = new THREE.SphereGeometry(0.09, 6, 5);
   leafGeo.scale(1.8, 0.25, 0.7);
 
-  const petalMat = new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0 });
-  const centerMat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0 });
+  const petalMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0 });
+  const centerMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
   const stemMat = new THREE.MeshStandardMaterial({
     color: opts.type.stemColor ?? '#3e8e4e',
     roughness: 1,
@@ -361,8 +439,8 @@ export function scatterFlowers(scene: THREE.Scene, opts: ScatterFlowersOptions):
     col.offsetHSL(0, (opts.rand() - 0.5) * 0.08, (opts.rand() - 0.5) * 0.07);
     heads.setColorAt(placed, col);
 
-    col.set(opts.type.centerColor);
-    col.offsetHSL(0, 0, (opts.rand() - 0.5) * 0.08);
+    // center colors are baked into the geometry — instance color is only a subtle tint
+    col.setScalar(0.85 + opts.rand() * 0.3);
     centers.setColorAt(placed, col);
 
     headPositions.push(new THREE.Vector3(hx, hy + opts.type.headSize * headScale * 1.4, hz));
