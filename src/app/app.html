@@ -7,7 +7,7 @@
 
 <app-floating-actions></app-floating-actions>
 
-@if (activeTab() !== 'hub') {
+@if (activeTab() !== 'hub' && activeTab() !== 'valley') {
   <button class="worlds-home" type="button" (click)="setTab('hub')">✦ Worlds</button>
 }
 
@@ -52,6 +52,14 @@
 
     <section id="vow" class="tab-pane" [class.show]="activeTab() === 'vow'">
       <app-vow></app-vow>
+    </section>
+
+    <section id="valley" class="tab-pane" [class.show]="activeTab() === 'valley'">
+      @defer (when activeTab() === 'valley') {
+        <app-worlds-shell (back)="setTab('hub')"></app-worlds-shell>
+      } @placeholder {
+        <div class="wsh-loading">Entering the valley…</div>
+      }
     </section>
 
   </div>

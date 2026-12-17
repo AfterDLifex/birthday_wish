@@ -19,6 +19,7 @@ import { VowComponent } from './features/vow/vow';
 import { SpecialComponent } from './features/special/special';
 import { UniverseShellComponent } from './features/universe/universe-shell';
 import { WorldHubComponent } from './features/world/world-hub';
+import { WorldsShellComponent } from './features/worlds/worlds-shell';
 
 const INTRO_KEY = 'rishika_intro_opened';
 const SEEN_KEY = 'rishika_worlds_seen';
@@ -33,6 +34,7 @@ const TABS = [
   { id: 'special', icon: 'i-cake', label: 'Special' },
   { id: 'universe', icon: 'i-star', label: 'Universe' },
   { id: 'vow', icon: 'i-seal', label: 'Vow' },
+  { id: 'valley', icon: 'i-flower', label: 'Valley' },
 ] as const;
 
 @Component({
@@ -50,6 +52,7 @@ const TABS = [
     SpecialComponent,
     UniverseShellComponent,
     WorldHubComponent,
+    WorldsShellComponent,
   ],
   templateUrl: './app.html',
 })
