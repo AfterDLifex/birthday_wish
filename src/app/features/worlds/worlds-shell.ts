@@ -1,7 +1,7 @@
 import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { WorldEngine } from './world-engine';
 import { WORLDS, getWorld } from './worlds.registry';
-import type { WorldDefinition } from './world.models';
+import type { WorldDefinition, WorldPortal } from './world.models';
 
 @Component({
   selector: 'app-worlds-shell',
@@ -10,7 +10,10 @@ import type { WorldDefinition } from './world.models';
 export class WorldsShellComponent implements OnInit, AfterViewInit, OnDestroy {
   /** Which world to open — defaults to the first registered world. */
   readonly worldId = input<string>('');
-  readonly back = output<void>();
+  /** A portal was entered — the app should open that feature tab. */
+  readonly visit = output<string>();
+  /** The map button was pressed — the app should open the world hub. */
+  readonly home = output<void>();
 
   private host = viewChild.required<ElementRef<HTMLElement>>('host');
   private engine: WorldEngine | null = null;
@@ -18,6 +21,7 @@ export class WorldsShellComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly worlds = WORLDS;
   protected readonly currentId = signal<string>('');
   protected readonly zoneName = signal<string | null>(null);
+  protected readonly activePortal = signal<WorldPortal | null>(null);
   protected readonly zones = signal<{ id: string; name: string; x: number; z: number; radius: number }[]>([]);
   protected readonly isTouch = signal(false);
 
@@ -34,6 +38,10 @@ export class WorldsShellComponent implements OnInit, AfterViewInit, OnDestroy {
     const el = this.host().nativeElement;
     this.engine = new WorldEngine(el);
     this.engine.onZone = (name) => this.zoneName.set(name);
+    this.engine.onPortal = (p) => this.activePortal.set(p);
+    this.engine.onPortalEnter = (target) => {
+      if (target) this.visit.emit(target);
+    };
     this.engine.onWorldReady = () => {
       this.zones.set([...this.engine!.getZones()]);
     };
@@ -48,6 +56,7 @@ export class WorldsShellComponent implements OnInit, AfterViewInit, OnDestroy {
     const def = getWorld(id);
     if (!def || !this.engine) return;
     this.zoneName.set(null);
+    this.activePortal.set(null);
     this.zones.set([]);
     this.currentId.set(id);
     this.engine.loadWorld(def);
@@ -56,6 +65,11 @@ export class WorldsShellComponent implements OnInit, AfterViewInit, OnDestroy {
 
   teleportZone(zone: { x: number; z: number }): void {
     this.engine?.teleport(zone.x, zone.z);
+  }
+
+  enterPortal(): void {
+    const p = this.engine?.getActivePortal();
+    if (p) this.visit.emit(p.target);
   }
 
   ngOnDestroy(): void {

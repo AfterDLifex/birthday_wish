@@ -46,17 +46,32 @@ const ZONES: ZoneDef[] = [
   { id: 'sunflowers', name: 'Sunflower Field', x: 66, z: -28, radius: 28, flowerMix: ['sunflower', 'sunflower', 'daisy'], density: 180 },
   { id: 'brook', name: 'Brookside', x: -14, z: -72, radius: 24, flowerMix: ['daisy', 'lavender', 'tulip'], density: 160 },
   { id: 'pines', name: 'Pine Grove', x: -8, z: 92, radius: 30, flowerMix: ['lavender', 'daisy', 'rose'], density: 140 },
+  { id: 'castle', name: "Princess's Castle", x: 20, z: -108, radius: 30, flowerMix: ['rose', 'tulip'], density: 80 },
+];
+
+/* Glowing doorways — walk into one and press E (or tap) to visit that feature. */
+const PORTALS: { x: number; z: number; label: string; target: string; accent: string }[] = [
+  { x: 4, z: 26, label: 'The Little Universe', target: 'universe', accent: '#c58bf0' },
+  { x: -52, z: 40, label: 'Poems Arbor', target: 'poems', accent: '#f0a3b8' },
+  { x: 56, z: -16, label: 'Game Meadow', target: 'games', accent: '#5fe0c0' },
+  { x: -22, z: -60, label: 'Wish Brook', target: 'wishes', accent: '#ff9ec4' },
+  { x: -14, z: 104, label: 'Story Pines', target: 'story', accent: '#8b95f0' },
+  { x: 2, z: -92, label: 'Our Story Hall', target: 'connection', accent: '#8b95f0' },
+  { x: 14, z: -90, label: 'Star Tower', target: 'sky', accent: '#7fb2ff' },
+  { x: 26, z: -92, label: 'Celebration Hall', target: 'special', accent: '#ffb454' },
+  { x: 38, z: -90, label: 'Promise Chapel', target: 'vow', accent: '#d4a853' },
 ];
 
 export const valleyGardenWorld: WorldDefinition = {
   id: 'valley-garden',
-  title: 'Valley of Blooms',
-  tagline: 'A living flower garden in the mountains',
+  title: "Princess's Vale",
+  tagline: 'A fairytale flower valley beneath the castle',
   description:
-    'Wander a hidden valley carpeted with flowers. Butterflies drift between the blooms, bees hum from stem to stem, and a cold brook threads through the meadows beneath towering peaks.',
+    'Wander a hidden valley carpeted with flowers as the little princess. Glowing portals among the blooms and around the castle lead to every story, poem, game and promise.',
   icon: 'i-flower',
-  accent: '#7dd87d',
+  accent: '#ff8fb8',
   spawn: { x: 0, z: 12 },
+  playerStyle: 'princess',
 
   build(ctx: WorldContext) {
     const rand = ctx.rand;
@@ -232,6 +247,27 @@ export const valleyGardenWorld: WorldDefinition = {
       },
       groundAt: ground,
       scale: [0.5, 2.2],
+    });
+
+    /* ------------------------------ the castle ------------------------------- */
+
+    const castle = kit.makeCastle();
+    const castleX = 20;
+    const castleZ = -108;
+    castle.position.set(castleX, ground(castleX, castleZ) - 0.1, castleZ);
+    // grand door faces the meadow and portals (+z toward spawn)
+    castle.rotation.y = 0;
+    ctx.scene.add(castle);
+
+    /* ------------------------------- portals -------------------------------- */
+
+    PORTALS.forEach((p) => {
+      const gy = ground(p.x, p.z);
+      ctx.addPortal({ x: p.x, z: p.z, radius: 4.5, label: p.label, target: p.target, accent: p.accent });
+      const portal = kit.makePortal(p.accent);
+      portal.object.position.set(p.x, gy + 1.9, p.z);
+      portal.object.rotation.y = Math.atan2(castleX - p.x, castleZ - p.z) + Math.PI;
+      ctx.addCreature(portal);
     });
 
     /* ---------------------------------- sky ---------------------------------- */

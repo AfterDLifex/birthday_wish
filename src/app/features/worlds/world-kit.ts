@@ -682,14 +682,15 @@ export function makePollen(rand: () => number, opts: PollenOptions): { points: T
 /* --------------------------------- creatures --------------------------------- */
 
 /** The little wanderer the player controls — a round explorer with a sun hat. */
-export function makeWanderer(): THREE.Group {
+export function makeWanderer(opts?: { princess?: boolean }): THREE.Group {
+  const princess = opts?.princess ?? false;
   const g = new THREE.Group();
   const skin = new THREE.MeshStandardMaterial({ color: '#ffd9b8', roughness: 0.8 });
-  const dress = new THREE.MeshStandardMaterial({ color: '#e86a92', roughness: 0.8 });
-  const hatMat = new THREE.MeshStandardMaterial({ color: '#f2c66d', roughness: 0.9 });
+  const dress = new THREE.MeshStandardMaterial({ color: princess ? '#ff8fb8' : '#e86a92', roughness: 0.8 });
+  const hatMat = new THREE.MeshStandardMaterial({ color: princess ? '#ffd166' : '#f2c66d', roughness: 0.9 });
 
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10), dress);
-  body.scale.set(1, 1.15, 0.9);
+  body.scale.set(1, princess ? 1.3 : 1.15, 0.9);
   body.position.y = 0.5;
   body.castShadow = true;
 
@@ -697,15 +698,35 @@ export function makeWanderer(): THREE.Group {
   head.position.y = 0.98;
   head.castShadow = true;
 
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.05, 14), hatMat);
-  brim.position.y = 1.16;
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), hatMat);
-  dome.position.y = 1.17;
-  dome.scale.y = 0.75;
+  const extras: THREE.Object3D[] = [body, head];
+  if (princess) {
+    // hair peeking from under the tiara
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 8), new THREE.MeshStandardMaterial({ color: '#5a3a22', roughness: 0.9 }));
+    hair.position.set(0, 1.0, -0.06);
+    hair.scale.set(1, 0.9, 1);
+    // tiny golden tiara with a gem
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.21, 0.05, 10, 1, true), hatMat);
+    band.position.y = 1.2;
+    const gem = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshStandardMaterial({ color: '#7fd8ff', roughness: 0.2, metalness: 0.4 }));
+    gem.position.y = 1.24;
+    extras.push(hair, band, gem);
+  } else {
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.05, 14), hatMat);
+    brim.position.y = 1.16;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), hatMat);
+    dome.position.y = 1.17;
+    dome.scale.y = 0.75;
+    extras.push(brim, dome);
+  }
 
-  const pack = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshStandardMaterial({ color: '#7fb069', roughness: 0.9 }));
-  pack.position.set(0, 0.62, -0.26);
-  pack.scale.set(0.9, 1.1, 0.6);
+  const pack = princess
+    ? null
+    : new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshStandardMaterial({ color: '#7fb069', roughness: 0.9 }));
+  if (pack) {
+    pack.position.set(0, 0.62, -0.26);
+    pack.scale.set(0.9, 1.1, 0.6);
+    extras.push(pack);
+  }
 
   // soft blob shadow so the character feels grounded without shadow maps
   const blob = new THREE.Mesh(
@@ -715,7 +736,7 @@ export function makeWanderer(): THREE.Group {
   blob.rotation.x = -Math.PI / 2;
   blob.position.y = 0.03;
 
-  g.add(blob, body, head, brim, dome, pack);
+  g.add(blob, ...extras);
   g.userData['height'] = 1.2;
   return g;
 }
@@ -1023,6 +1044,131 @@ export function makeBird(rand: () => number, color = '#4a4a55'): Creature {
       const flap = Math.sin(t * 9 + phase) * 0.7;
       wl.rotation.z = flap;
       wr.rotation.z = -flap;
+    },
+  };
+}
+
+/* ------------------------------ fairytale bits ------------------------------- */
+
+/** A storybook castle — keep, four towers, conical roofs, flags and a glowing door. */
+export function makeCastle(): THREE.Group {
+  const g = new THREE.Group();
+  const stone = new THREE.MeshStandardMaterial({ color: '#e8d9c4', roughness: 0.9 });
+  const stoneDark = new THREE.MeshStandardMaterial({ color: '#c9b89e', roughness: 0.9 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: '#b8574f', roughness: 0.8 });
+  const roofMat2 = new THREE.MeshStandardMaterial({ color: '#8f6bb5', roughness: 0.8 });
+  const wood = new THREE.MeshStandardMaterial({ color: '#7a5230', roughness: 0.9 });
+  const gold = new THREE.MeshStandardMaterial({ color: '#d4a853', roughness: 0.4, metalness: 0.5 });
+
+  // keep
+  const keep = new THREE.Mesh(new THREE.BoxGeometry(7, 6.5, 6), stone);
+  keep.position.y = 3.25;
+  keep.castShadow = true;
+  g.add(keep);
+
+  // battlements along keep top
+  for (let i = 0; i < 6; i++) {
+    const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.7, 0.5), stoneDark);
+    merlon.position.set(-2.8 + i * 1.15, 6.85, 3.05);
+    g.add(merlon);
+    const merlon2 = merlon.clone();
+    merlon2.position.z = -3.05;
+    g.add(merlon2);
+  }
+
+  // corner towers
+  const towerPos: [number, number][] = [[-4.4, -4], [4.4, -4], [-4.4, 4], [4.4, 4]];
+  towerPos.forEach(([x, z], i) => {
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.7, 8.5, 10), stone);
+    tower.position.set(x, 4.25, z);
+    tower.castShadow = true;
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.9, 3.2, 10), i % 2 ? roofMat2 : roofMat);
+    roof.position.set(x, 10.1, z);
+    roof.castShadow = true;
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), gold);
+    finial.position.set(x, 11.9, z);
+    g.add(tower, roof, finial);
+    // flag on alternating towers
+    if (i % 2 === 0) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 5), wood);
+      pole.position.set(x, 12.9, z);
+      const flag = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.1, 4), new THREE.MeshStandardMaterial({ color: i === 0 ? '#ff8fb8' : '#ffd166', side: THREE.DoubleSide }));
+      flag.rotation.z = -Math.PI / 2;
+      flag.position.set(x + 0.55, 13.7, z);
+      g.add(pole, flag);
+    }
+  });
+
+  // grand door (front, +z face)
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3.2, 0.3), wood);
+  door.position.set(0, 1.6, 3.05);
+  g.add(door);
+  const arch = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.3, 12, 1, false, 0, Math.PI), stoneDark);
+  arch.rotation.z = Math.PI / 2;
+  arch.rotation.y = Math.PI / 2;
+  arch.position.set(0, 3.2, 3.05);
+  g.add(arch);
+
+  // glowing windows
+  const winMat = new THREE.MeshBasicMaterial({ color: '#ffd98a' });
+  [[-1.8, 4.6, 3.06], [1.8, 4.6, 3.06], [-2.6, 2.4, 3.06], [2.6, 2.4, 3.06]].forEach(([x, y, z]) => {
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.8), winMat);
+    win.position.set(x, y, z);
+    g.add(win);
+  });
+  // tower windows
+  towerPos.forEach(([x, z]) => {
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.6), winMat);
+    win.position.set(x, 5.4, z + (z > 0 ? 1.72 : -1.72));
+    if (z < 0) win.rotation.y = Math.PI;
+    g.add(win);
+  });
+
+  // steps up to the door
+  for (let i = 0; i < 3; i++) {
+    const step = new THREE.Mesh(new THREE.BoxGeometry(3 - i * 0.4, 0.25, 1), stoneDark);
+    step.position.set(0, 0.12 + i * 0.25, 3.6 + i * 0.9);
+    g.add(step);
+  }
+  return g;
+}
+
+/** A glowing fairy portal — ring + shimmering disc + halo sprite. */
+export function makePortal(accent = '#ffd166'): Creature {
+  const g = new THREE.Group();
+  const ringMat = new THREE.MeshStandardMaterial({
+    color: accent,
+    emissive: accent,
+    emissiveIntensity: 1.6,
+    roughness: 0.3,
+    metalness: 0.6,
+  });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.14, 10, 28), ringMat);
+  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.05, 8, 24), new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#fff', emissiveIntensity: 0.9 }));
+  const disc = new THREE.Mesh(
+    new THREE.CircleGeometry(1.58, 28),
+    new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }),
+  );
+  const glow = makeSunGlow();
+  glow.scale.setScalar(9);
+  glow.material.color = new THREE.Color(accent);
+  glow.material.opacity = 0.5;
+  // little stone feet
+  const footMat = new THREE.MeshStandardMaterial({ color: '#9a8f80', roughness: 1 });
+  const f1 = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.5, 7), footMat);
+  f1.position.set(-1.9, 0.25, 0);
+  const f2 = f1.clone();
+  f2.position.x = 1.9;
+  g.add(ring, ring2, disc, glow, f1, f2);
+  const phase = Math.random() * Math.PI * 2;
+  return {
+    object: g,
+    tick: (t) => {
+      ring.rotation.z = t * 0.8 + phase;
+      ring2.rotation.z = -t * 1.1 + phase;
+      const pulse = 1 + Math.sin(t * 2.4 + phase) * 0.05;
+      disc.scale.setScalar(pulse);
+      glow.material.opacity = 0.4 + Math.sin(t * 2.4 + phase) * 0.12;
     },
   };
 }

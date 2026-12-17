@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { WorldContext, WorldDefinition, WorldZone, Creature, CreatureContext } from './world.models';
+import type { WorldContext, WorldDefinition, WorldPortal, WorldZone, Creature, CreatureContext } from './world.models';
 import * as kit from './world-kit';
 
 const WALK_SPEED = 9;
@@ -60,6 +60,8 @@ export class WorldEngine {
   private creatures: Creature[] = [];
   private disposers: (() => void)[] = [];
   private zones: WorldZone[] = [];
+  private portals: WorldPortal[] = [];
+  private activePortal: WorldPortal | null = null;
   private zoneIndex = -1;
   private groundAt: (x: number, z: number) => number = () => 0;
   private bounds = { minX: -140, maxX: 140, minZ: -140, maxZ: 140 };
@@ -70,6 +72,9 @@ export class WorldEngine {
   private pick = <T,>(arr: readonly T[]): T => arr[Math.floor(this.rand() * arr.length)];
 
   onZone: ((name: string | null) => void) | null = null;
+  onPortal: ((portal: WorldPortal | null) => void) | null = null;
+  /** Fired when the player presses E inside a portal (or taps its button). */
+  onPortalEnter: ((target: string) => void) | null = null;
   onWorldReady: (() => void) | null = null;
 
   // particles
@@ -118,6 +123,8 @@ export class WorldEngine {
     this.creatures = [];
     this.disposers = [];
     this.zones = [];
+    this.portals = [];
+    this.activePortal = null;
     this.zoneIndex = -1;
     this.flowerSpots = [];
     this.waterSpots = [];
@@ -150,6 +157,7 @@ export class WorldEngine {
       setBounds: (b) => (this.bounds = b),
       addFlowerSpots: (spots) => this.flowerSpots.push(...spots),
       addWaterSpots: (spots) => this.waterSpots.push(...spots),
+      addPortal: (p) => this.portals.push({ ...p }),
       addZone: (z) => this.zones.push(z),
       addUpdater: (fn) => this.updaters.push(fn),
       addCreature: (c) => {
@@ -166,7 +174,7 @@ export class WorldEngine {
     def.build(ctx);
 
     // player
-    this.player = kit.makeWanderer();
+    this.player = kit.makeWanderer(def.playerStyle === 'princess' ? { princess: true } : undefined);
     this.playerPos.set(def.spawn.x, this.groundAt(def.spawn.x, def.spawn.z), def.spawn.z);
     this.player.position.copy(this.playerPos);
     this.scene.add(this.player);
@@ -270,9 +278,10 @@ export class WorldEngine {
 
   private onKeyDown = (e: KeyboardEvent) => {
     const k = e.key.toLowerCase();
-    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) {
+    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', 'e'].includes(k)) {
       this.keys.add(k);
       if (k.startsWith('arrow')) e.preventDefault();
+      if (k === 'e' && !e.repeat && this.activePortal) this.onPortalEnter?.(this.activePortal.target);
     }
   };
   private onKeyUp = (e: KeyboardEvent) => this.keys.delete(e.key.toLowerCase());
@@ -560,7 +569,22 @@ export class WorldEngine {
   }
 
   private updateZones(): void {
-    if (!this.player || this.zones.length === 0) return;
+    if (!this.player) return;
+    // portals take priority — stepping inside one offers "enter"
+    let portal: WorldPortal | null = null;
+    for (const p of this.portals) {
+      const dx = this.playerPos.x - p.x;
+      const dz = this.playerPos.z - p.z;
+      if (dx * dx + dz * dz < p.radius * p.radius) {
+        portal = p;
+        break;
+      }
+    }
+    if (portal !== this.activePortal) {
+      this.activePortal = portal;
+      this.onPortal?.(portal);
+    }
+    if (this.zones.length === 0) return;
     let idx = -1;
     for (let i = 0; i < this.zones.length; i++) {
       const z = this.zones[i];
@@ -575,6 +599,10 @@ export class WorldEngine {
       this.zoneIndex = idx;
       this.onZone?.(idx >= 0 ? this.zones[idx].name : null);
     }
+  }
+
+  getActivePortal(): WorldPortal | null {
+    return this.activePortal;
   }
 
   /* ctx helpers — setGround/setBounds/addFlowerSpots are wired through WorldContext */

@@ -67,7 +67,7 @@ export class App implements AfterViewInit, OnDestroy {
   private ambientHearts = inject(AmbientHeartsService);
 
   protected readonly tabs = TABS;
-  protected readonly activeTab = signal<string>('hub');
+  protected readonly activeTab = signal<string>('valley');
 
   private story = viewChild(StoryComponent);
   private floating = viewChild(FloatingActionsComponent);
@@ -154,7 +154,7 @@ export class App implements AfterViewInit, OnDestroy {
     this.updProgress();
     try {
       if (localStorage.getItem(INTRO_KEY)) {
-        this.activeTab.set('universe');
+        this.activeTab.set('valley');
         setTimeout(() => this.intro()?.open(), 80);
       }
     } catch {
