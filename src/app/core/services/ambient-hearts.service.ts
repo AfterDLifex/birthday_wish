@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { rnd } from '../helpers';
 
-const GLYPHS = ['❤', '💗', '🧸', '⭐', '🌸'];
+const GLYPHS = ['🌸', '🌷', '✨', '🦋', '❤'];
 const MAX_HEARTS = 9;
 
 @Injectable({ providedIn: 'root' })

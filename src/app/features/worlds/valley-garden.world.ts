@@ -3,15 +3,22 @@ import type { WorldContext, WorldDefinition, WorldZone } from './world.models';
 import * as kit from './world-kit';
 import { FLOWER_TYPES } from './world-kit';
 
-const WORLD_SIZE = 360;
-const SEGMENTS = 170;
+const WORLD_SIZE = 440;
 const WATER_Y = 0.55;
 
-/* The brook: a lazy S-curve running north → south through the valley. */
+function streamX(z: number): number {
+  return 18 * Math.sin(z * 0.02) + 9 * Math.sin(z * 0.047 + 1.3);
+}
+
+function streamDxDz(z: number): number {
+  return 18 * 0.02 * Math.cos(z * 0.02) + 9 * 0.047 * Math.cos(z * 0.047 + 1.3);
+}
+
+/* The brook: a smooth S-curve running north → south through the valley. */
 function streamPoints(): { x: number; z: number }[] {
   const pts: { x: number; z: number }[] = [];
-  for (let z = -185; z <= 185; z += 10) {
-    pts.push({ x: 18 * Math.sin(z * 0.02) + 9 * Math.sin(z * 0.047 + 1.3), z });
+  for (let z = -215; z <= 215; z += 8) {
+    pts.push({ x: streamX(z), z });
   }
   return pts;
 }
@@ -37,63 +44,135 @@ function distToStream(x: number, z: number, pts: { x: number; z: number }[]): nu
 
 interface ZoneDef extends WorldZone {
   flowerMix: string[];
-  density: number; // flowers per zone
+  density: number;
 }
 
 const ZONES: ZoneDef[] = [
-  { id: 'meadow', name: 'Flower Crown Meadow', x: 0, z: 12, radius: 30, flowerMix: ['daisy', 'tulip', 'rose'], density: 240 },
-  { id: 'roses', name: 'Rose Terrace', x: -62, z: 28, radius: 26, flowerMix: ['rose', 'rose', 'lavender', 'tulip'], density: 220 },
-  { id: 'sunflowers', name: 'Sunflower Field', x: 66, z: -28, radius: 28, flowerMix: ['sunflower', 'sunflower', 'daisy'], density: 180 },
-  { id: 'brook', name: 'Brookside', x: -14, z: -72, radius: 24, flowerMix: ['daisy', 'lavender', 'tulip'], density: 160 },
-  { id: 'pines', name: 'Pine Grove', x: -8, z: 92, radius: 30, flowerMix: ['lavender', 'daisy', 'rose'], density: 140 },
+  { id: 'meadow', name: 'Flower Crown Meadow', x: 0, z: 12, radius: 30, flowerMix: ['daisy', 'tulip', 'rose'], density: 420 },
+  { id: 'roses', name: 'Rose Terrace', x: -62, z: 28, radius: 26, flowerMix: ['rose', 'rose', 'lavender', 'tulip'], density: 380 },
+  { id: 'sunflowers', name: 'Sunflower Field', x: 66, z: -28, radius: 28, flowerMix: ['sunflower', 'sunflower', 'daisy'], density: 300 },
+  { id: 'brook', name: 'Brookside Bridge', x: -12, z: -34, radius: 22, flowerMix: ['daisy', 'lavender', 'tulip'], density: 260 },
+  { id: 'pines', name: 'Pine Grove', x: -8, z: 92, radius: 30, flowerMix: ['lavender', 'daisy', 'rose'], density: 240 },
+  { id: 'castle', name: "Princess's Castle", x: 20, z: -102, radius: 32, flowerMix: ['rose', 'tulip'], density: 160 },
+];
+
+/* Glowing doorways — walk into one and press E (or tap) to visit that feature. */
+const PORTALS: { x: number; z: number; label: string; target: string; accent: string }[] = [
+  { x: 4, z: 26, label: 'The Little Universe', target: 'universe', accent: '#c58bf0' },
+  { x: -52, z: 40, label: 'Poems Arbor', target: 'poems', accent: '#f0a3b8' },
+  { x: 56, z: -16, label: 'Game Meadow', target: 'games', accent: '#5fe0c0' },
+  { x: -22, z: -60, label: 'Wish Brook', target: 'wishes', accent: '#ff9ec4' },
+  { x: -14, z: 104, label: 'Story Pines', target: 'story', accent: '#8b95f0' },
+  { x: 2, z: -88, label: 'Our Story Hall', target: 'connection', accent: '#8b95f0' },
+  { x: 14, z: -87, label: 'Star Tower', target: 'sky', accent: '#7fb2ff' },
+  { x: 26, z: -87, label: 'Celebration Hall', target: 'special', accent: '#ffb454' },
+  { x: 38, z: -88, label: 'Promise Chapel', target: 'vow', accent: '#d4a853' },
 ];
 
 export const valleyGardenWorld: WorldDefinition = {
   id: 'valley-garden',
-  title: 'Valley of Blooms',
-  tagline: 'A living flower garden in the mountains',
+  title: "Princess's Vale",
+  tagline: 'A sunlit alpine flower valley beneath the grand castle',
   description:
-    'Wander a hidden valley carpeted with flowers. Butterflies drift between the blooms, bees hum from stem to stem, and a cold brook threads through the meadows beneath towering peaks.',
+    'Wander a lifelike alpine valley carpeted with blooming flowers as the princess. Cross the stone bridge, climb the castle steps, and step into glowing portals.',
   icon: 'i-flower',
-  accent: '#7dd87d',
+  accent: '#ff8fb8',
   spawn: { x: 0, z: 12 },
+  playerStyle: 'princess',
 
   build(ctx: WorldContext) {
     const rand = ctx.rand;
+    const isEco = ctx.quality === 'eco' || ctx.isMobile;
+    const densityMult = isEco ? 0.58 : 1.0;
     const stream = streamPoints();
     const fbm = kit.makeFbm(11, 4);
     const fbmFine = kit.makeFbm(23, 3);
     const noiseFine = kit.makeNoise2D(31);
+    const ridged = kit.makeRidgedFbm(47, 5);
+
+    const envUniforms = kit.createEnvUniforms();
+    const castleX = 20;
+    const castleZ = -108;
 
     /* ------------------------------- terrain -------------------------------- */
 
-    const heightAt = (x: number, z: number): number => {
+    const terrainHeightAt = (x: number, z: number): number => {
       const r = Math.hypot(x, z);
-      // rolling meadow floor
-      let h = fbm(x * 0.014, z * 0.014) * 3.2 + fbmFine(x * 0.06, z * 0.06) * 0.55;
-      // mountains rise beyond the valley rim
-      const rim = smooth(105, 185, r);
-      const ridge = 1 - Math.abs(fbm(x * 0.02 + 9, z * 0.02 + 9));
-      h += rim * rim * (26 + ridge * 30 + r * 0.08);
-      // carve the brook channel
+      // gentle rolling valley floor
+      let h = fbm(x * 0.013, z * 0.013) * 3.0 + fbmFine(x * 0.055, z * 0.055) * 0.5;
+
+      // level the castle plateau so the grand terrace sits solidly
+      const castleDist = Math.hypot(x - castleX, z - castleZ);
+      const castleFlat = 1 - smooth(15, 34, castleDist);
+      h = h * (1 - castleFlat) + 2.4 * castleFlat;
+
+      // dramatic ridged alpine peaks surrounding the valley, tallest behind the castle
+      const rim = smooth(104, 210, r);
+      const northBoost = smooth(-60, -175, z) * 0.45;
+      const crag = ridged(x * 0.014 + 5.2, z * 0.014 - 3.7);
+      const foothill = fbm(x * 0.025 + 12, z * 0.025 + 4) * 8;
+      h += rim * rim * (32 + crag * 64 + northBoost * 36 + foothill);
+
+      // carve the mountain brook channel
       const d = distToStream(x, z, stream);
-      const carve = smooth(7.5, 1.4, d) * 2.4;
+      const carve = smooth(7.8, 1.5, d) * 2.5;
       h -= carve;
       return h;
     };
 
-    const ground = heightAt;
+    const castleBaseY = terrainHeightAt(castleX, castleZ) - 0.1;
+
+    // stone arch bridge across the brook at z = -28
+    const bridgeZ = -28;
+    const bridgeX = streamX(bridgeZ);
+    const slope = streamDxDz(bridgeZ);
+    const perpLen = Math.hypot(1, slope);
+    const bxAxis = 1 / perpLen;
+    const bzAxis = -slope / perpLen;
+    const bridgeSpan = 12;
+    const bridgeWidth = 4.2;
+    const bridgeBaseY = WATER_Y + 0.55;
+
+    const ground = (x: number, z: number): number => {
+      let h = terrainHeightAt(x, z);
+
+      // walkable stone arch bridge deck
+      const dxB = x - bridgeX;
+      const dzB = z - bridgeZ;
+      const lx = dxB * bxAxis + dzB * bzAxis;
+      const lz = -dxB * bzAxis + dzB * bxAxis;
+      if (Math.abs(lx) <= bridgeSpan * 0.5 && Math.abs(lz) <= bridgeWidth * 0.45) {
+        const u = lx / bridgeSpan;
+        const deckY = bridgeBaseY + Math.cos(u * Math.PI) * 1.15 + 0.21;
+        if (deckY > h) h = deckY;
+      }
+
+      // walkable castle steps and grand forecourt terrace
+      const cx = x - castleX;
+      const cz = z - castleZ;
+      if (Math.abs(cx) < 16.8 && cz >= -6 && cz <= 12.1) {
+        const terraceY = castleBaseY + 1.7;
+        if (terraceY > h) h = terraceY;
+      } else if (Math.abs(cx) < 4.1 && cz > 12.1 && cz <= 17.5) {
+        const tStep = 1 - (cz - 12.1) / 5.4;
+        const stepY = castleBaseY + tStep * 1.7;
+        if (stepY > h) h = stepY;
+      }
+
+      return h;
+    };
+
     ctx.setGround(ground);
-    ctx.setBounds({ minX: -132, maxX: 132, minZ: -132, maxZ: 132 });
+    ctx.setBounds({ minX: -136, maxX: 136, minZ: -136, maxZ: 136 });
 
     const terrain = kit.buildTerrain({
       size: WORLD_SIZE,
-      segments: SEGMENTS,
-      heightAt: ground,
-      lowColor: '#69b95c',
-      highColor: '#7d8ba0',
-      rockStart: 16,
-      snowStart: 44,
+      segments: isEco ? 120 : 184,
+      heightAt: terrainHeightAt,
+      lowColor: '#5da64e',
+      highColor: '#7d8898',
+      rockStart: 15,
+      snowStart: 38,
       meadowNoise: noiseFine,
     });
     ctx.scene.add(terrain);
@@ -102,27 +181,30 @@ export const valleyGardenWorld: WorldDefinition = {
 
     ZONES.forEach((z) => ctx.addZone({ id: z.id, name: z.name, x: z.x, z: z.z, radius: z.radius }));
 
-    /* --------------------------------- brook --------------------------------- */
+    /* ----------------------------- brook & bridge ---------------------------- */
 
-    const water = kit.buildWaterRibbon(stream, WATER_Y, 3.4, '#3f9fd8');
+    const water = kit.buildRealisticWater(stream, WATER_Y, 4.2, ctx.sunDirection, isEco ? 256 : 512);
     ctx.scene.add(water);
     const waterSpots = stream
       .filter((_, i) => i % 3 === 0)
       .map((p) => new THREE.Vector3(p.x, WATER_Y + 0.15, p.z));
     ctx.addWaterSpots(waterSpots);
 
-    // gentle flowing shimmer on the brook surface
-    const waterPos = water.geometry.attributes['position'] as THREE.BufferAttribute;
-    const waterBase = new Float32Array(waterPos.array as Float32Array);
-    ctx.addUpdater((t) => {
-      const m = water.material as THREE.MeshStandardMaterial;
-      m.opacity = 0.72 + Math.sin(t * 1.8) * 0.06;
-      for (let i = 0; i < waterPos.count; i++) {
-        const x = waterBase[i * 3];
-        const z = waterBase[i * 3 + 2];
-        waterPos.setY(i, WATER_Y + Math.sin(t * 2.2 + x * 0.9 + z * 0.6) * 0.05);
-      }
-      waterPos.needsUpdate = true;
+    const bridge = kit.makeStoneBridge(bridgeSpan, bridgeWidth);
+    bridge.position.set(bridgeX, bridgeBaseY, bridgeZ);
+    bridge.rotation.y = Math.atan2(-bzAxis, bxAxis);
+    ctx.scene.add(bridge);
+
+    ctx.addUpdater((t, dt) => {
+      const uniforms = (water.material as THREE.ShaderMaterial).uniforms;
+      if (uniforms['time']) uniforms['time'].value += dt * 0.65;
+      envUniforms.time.value = t;
+      envUniforms.playerPos.value.copy(ctx.playerPosition);
+    });
+
+    ctx.addDisposer(() => {
+      const w = water as unknown as { renderTarget?: THREE.WebGLRenderTarget };
+      w.renderTarget?.dispose();
     });
 
     /* -------------------------------- flowers -------------------------------- */
@@ -130,9 +212,9 @@ export const valleyGardenWorld: WorldDefinition = {
     const flowerSpotsAll: THREE.Vector3[] = [];
     const inMeadow = (x: number, z: number) => {
       const d = distToStream(x, z, stream);
-      const h = ground(x, z);
-      // dry land only: clear of the channel, above carved-out pits, below the peaks
-      return d > 4.5 && h > -2 && h < 15;
+      const h = terrainHeightAt(x, z);
+      const nearCastle = Math.abs(x - castleX) < 18 && Math.abs(z - castleZ) < 16;
+      return d > 4.6 && h > -1.5 && h < 14.5 && !nearCastle;
     };
 
     const zoneSampler = (zone: ZoneDef, margin = 0) => {
@@ -142,8 +224,7 @@ export const valleyGardenWorld: WorldDefinition = {
         const x = zone.x + Math.cos(a) * rr;
         const z = zone.z + Math.sin(a) * rr;
         if (!inMeadow(x, z)) return null;
-        // keep flower fields out of the spawn clearing
-        if (Math.hypot(x, z - 12) < 6) return null;
+        if (Math.hypot(x, z - 12) < 2.2) return null;
         return { x, z };
       };
     };
@@ -151,129 +232,225 @@ export const valleyGardenWorld: WorldDefinition = {
     ZONES.forEach((zone) => {
       zone.flowerMix.forEach((typeId) => {
         const type = FLOWER_TYPES.find((f) => f.id === typeId)!;
+        const count = Math.ceil((zone.density * densityMult) / zone.flowerMix.length);
         const res = kit.scatterFlowers(ctx.scene, {
           type,
-          count: Math.ceil(zone.density / zone.flowerMix.length),
+          count,
           rand,
           place: zoneSampler(zone, 3),
-          groundAt: ground,
-          scale: [0.85, 1.4],
+          groundAt: terrainHeightAt,
+          scale: [0.95, 1.85],
+          envUniforms,
         });
         flowerSpotsAll.push(...res.headPositions);
       });
     });
+
+    // Dense close-range foreground flower carpet around spawn (0, 12) and the brook/castle approach
+    for (const typeId of ['rose', 'daisy', 'tulip', 'lavender', 'sunflower']) {
+      const type = FLOWER_TYPES.find((f) => f.id === typeId)!;
+      const res = kit.scatterFlowers(ctx.scene, {
+        type,
+        count: Math.round(95 * densityMult),
+        rand,
+        place: () => {
+          const a = rand() * Math.PI * 2;
+          const rr = 2.1 + Math.sqrt(rand()) * 17;
+          const x = Math.cos(a) * rr;
+          const z = 12 + Math.sin(a) * rr;
+          if (!inMeadow(x, z)) return null;
+          return { x, z };
+        },
+        groundAt: terrainHeightAt,
+        scale: [0.95, 1.65],
+        envUniforms,
+      });
+      flowerSpotsAll.push(...res.headPositions);
+    }
     ctx.addFlowerSpots(flowerSpotsAll);
 
     /* ------------------------------- grass ----------------------------------- */
 
     kit.scatterGrass(ctx.scene, {
-      count: 2600,
+      count: Math.round(3200 * densityMult),
       rand,
       place: () => {
         const a = rand() * Math.PI * 2;
-        const rr = Math.sqrt(rand()) * 120;
+        const rr = Math.sqrt(rand()) * 124;
         const x = Math.cos(a) * rr;
         const z = Math.sin(a) * rr;
         if (!inMeadow(x, z)) return null;
         return { x, z };
       },
-      groundAt: ground,
-      bounds: { minX: -132, maxX: 132, minZ: -132, maxZ: 132 },
+      groundAt: terrainHeightAt,
+      bounds: { minX: -136, maxX: 136, minZ: -136, maxZ: 136 },
+      envUniforms,
     });
 
     /* --------------------------------- trees --------------------------------- */
 
     const placedTrees: { x: number; z: number }[] = [];
     kit.scatterBroadleaf(ctx.scene, {
-      count: 55,
+      count: Math.round(58 * (isEco ? 0.75 : 1)),
       rand,
-      minDist: 7,
+      minDist: 7.5,
       placed: placedTrees,
       place: () => {
         const a = rand() * Math.PI * 2;
         const rr = 30 + rand() * 95;
         const x = Math.cos(a) * rr;
         const z = Math.sin(a) * rr;
-        const h = ground(x, z);
-        if (distToStream(x, z, stream) < 6 || h > 18) return null;
+        const h = terrainHeightAt(x, z);
+        if (distToStream(x, z, stream) < 6.5 || h > 17 || Math.hypot(x - castleX, z - castleZ) < 22) return null;
         return { x, z };
       },
-      groundAt: ground,
-      scale: [0.9, 2.1],
+      groundAt: terrainHeightAt,
+      scale: [0.95, 2.0],
     });
 
     kit.scatterPines(ctx.scene, {
-      count: 95,
+      count: Math.round(105 * (isEco ? 0.72 : 1)),
       rand,
-      minDist: 6,
+      minDist: 6.2,
       placed: placedTrees,
       place: () => {
         const a = rand() * Math.PI * 2;
-        const rr = 95 + rand() * 55;
+        const rr = 90 + rand() * 62;
         const x = Math.cos(a) * rr;
         const z = Math.sin(a) * rr;
-        const h = ground(x, z);
-        if (h < 4 || h > 42 || distToStream(x, z, stream) < 8) return null;
+        const h = terrainHeightAt(x, z);
+        if (h < 3 || h > 40 || distToStream(x, z, stream) < 8 || Math.hypot(x - castleX, z - castleZ) < 22) return null;
         return { x, z };
       },
-      groundAt: ground,
-      scale: [0.9, 2.4],
+      groundAt: terrainHeightAt,
+      scale: [0.95, 2.35],
     });
 
+    // boulders in the valley + riverbanks
     kit.scatterRocks(ctx.scene, {
-      count: 55,
+      count: Math.round(68 * (isEco ? 0.75 : 1)),
       rand,
       place: () => {
+        if (rand() < 0.35) {
+          const p = stream[Math.floor(rand() * stream.length)];
+          const side = rand() < 0.5 ? -1 : 1;
+          return { x: p.x + side * (2.2 + rand() * 1.6), z: p.z + (rand() - 0.5) * 3 };
+        }
         const a = rand() * Math.PI * 2;
-        const rr = Math.sqrt(rand()) * 135;
+        const rr = 14 + Math.sqrt(rand()) * 130;
         const x = Math.cos(a) * rr;
         const z = Math.sin(a) * rr;
+        if (Math.hypot(x - castleX, z - castleZ) < 20) return null;
         return { x, z };
       },
-      groundAt: ground,
-      scale: [0.5, 2.2],
+      groundAt: terrainHeightAt,
+      scale: [0.45, 2.1],
+    });
+
+    /* -------------------------- cobblestone footpath ------------------------- */
+
+    // Route smoothly from spawn (0, 12) → Stone Bridge → Castle forecourt (20, -90)
+    const pathPts: { x: number; z: number }[] = [];
+    const pStart = { x: 0, z: 16 };
+    const pBridgeIn = { x: bridgeX + bxAxis * 6.5, z: bridgeZ + bzAxis * 6.5 };
+    const pBridgeOut = { x: bridgeX - bxAxis * 6.5, z: bridgeZ - bzAxis * 6.5 };
+    const pCastle = { x: castleX, z: -90 };
+
+    const pushSegment = (a: { x: number; z: number }, b: { x: number; z: number }, steps: number, curveAmp = 0) => {
+      for (let i = 0; i < steps; i++) {
+        const t = i / steps;
+        const s = Math.sin(t * Math.PI) * curveAmp;
+        pathPts.push({
+          x: THREE.MathUtils.lerp(a.x, b.x, t) + s,
+          z: THREE.MathUtils.lerp(a.z, b.z, t),
+        });
+      }
+    };
+    pushSegment(pStart, pBridgeIn, 8, 2.5);
+    pushSegment(pBridgeOut, pCastle, 10, -4.5);
+    pathPts.push(pCastle);
+
+    // Split into two cobble segments (before & after the bridge) so path never clips the water
+    const pathBefore = kit.buildCobblePath(pathPts.slice(0, 9), 3.0, terrainHeightAt);
+    const pathAfter = kit.buildCobblePath(pathPts.slice(8), 3.0, terrainHeightAt);
+    ctx.scene.add(pathBefore, pathAfter);
+
+    /* ------------------------------ the castle ------------------------------- */
+
+    const castle = kit.makeCastle();
+    castle.position.set(castleX, castleBaseY, castleZ);
+    castle.rotation.y = 0;
+    ctx.scene.add(castle);
+    ctx.addUpdater((t) => kit.tickCastle(castle, t));
+
+    /* ------------------------------- portals -------------------------------- */
+
+    PORTALS.forEach((p) => {
+      const gy = ground(p.x, p.z);
+      ctx.addPortal({ x: p.x, z: p.z, radius: 4.5, label: p.label, target: p.target, accent: p.accent });
+      const portal = kit.makePortal(p.accent);
+      portal.object.position.set(p.x, gy + 1.85, p.z);
+      portal.object.rotation.y = Math.atan2(castleX - p.x, castleZ - p.z) + Math.PI;
+      ctx.addCreature(portal);
     });
 
     /* ---------------------------------- sky ---------------------------------- */
 
-    ctx.scene.background = new THREE.Color('#8ecdf7');
-    ctx.scene.fog = new THREE.Fog('#cfe8ff', 140, 560);
-
     const clouds: THREE.Group[] = [];
-    for (let i = 0; i < 11; i++) {
+    for (let i = 0; i < (isEco ? 7 : 11); i++) {
       const c = kit.makeCloud(rand);
       const a = rand() * Math.PI * 2;
-      const rr = 60 + rand() * 220;
-      c.position.set(Math.cos(a) * rr, 85 + rand() * 55, Math.sin(a) * rr);
-      const s = 1.4 + rand() * 2.6;
+      const rr = 75 + rand() * 220;
+      c.position.set(Math.cos(a) * rr, 88 + rand() * 52, Math.sin(a) * rr);
+      const s = 1.6 + rand() * 2.8;
       c.scale.setScalar(s);
       clouds.push(c);
       ctx.scene.add(c);
     }
-    ctx.addUpdater((t, dt) => {
+    ctx.addUpdater((_t, dt) => {
       clouds.forEach((c, i) => {
-        c.position.x += dt * (1.2 + (i % 3) * 0.5);
-        if (c.position.x > 320) c.position.x = -320;
+        c.position.x += dt * (1.1 + (i % 3) * 0.45);
+        if (c.position.x > 340) c.position.x = -340;
       });
     });
 
-    const pollen = kit.makePollen(rand, { count: 320, area: 190, color: '#fff3c4', size: 0.13, opacity: 0.65 });
+    const pollen = kit.makePollen(rand, {
+      count: Math.round(300 * densityMult),
+      area: 190,
+      color: '#fff4cc',
+      size: 0.22,
+      opacity: 0.72,
+    });
     ctx.scene.add(pollen.points);
     ctx.addUpdater((t, dt) => pollen.tick(t, dt));
 
-    // petals drifting down from the flowers
-    const petals = kit.makePollen(rand, { count: 140, area: 170, color: '#ffb3c7', size: 0.17, opacity: 0.55, fall: true });
+    const petals = kit.makePollen(rand, {
+      count: Math.round(150 * densityMult),
+      area: 170,
+      color: '#ffb7cc',
+      size: 0.28,
+      opacity: 0.75,
+      fall: true,
+    });
     ctx.scene.add(petals.points);
     ctx.addUpdater((t, dt) => petals.tick(t, dt));
 
     /* -------------------------------- creatures ------------------------------- */
 
-    const butterflyPalette = ['#ff8fa3', '#ffd166', '#c58bf0', '#7fd8ff', '#ff9e6d', '#f2f2f2'];
-    for (let i = 0; i < 14; i++) ctx.addCreature(kit.makeButterfly(rand, butterflyPalette));
-    for (let i = 0; i < 10; i++) ctx.addCreature(kit.makeBee(rand));
-    for (let i = 0; i < 6; i++) ctx.addCreature(kit.makeDragonfly(rand));
-    for (let i = 0; i < 10; i++) ctx.addCreature(kit.makeLadybug(rand));
-    for (let i = 0; i < 5; i++) ctx.addCreature(kit.makeBird(rand, ['#4a4a55', '#7a5c48', '#5b6b8c'][i % 3]));
+    const butterflyPalette = ['#ff8fa3', '#ffd166', '#c58bf0', '#7fd8ff', '#ff9e6d', '#f7f7f7'];
+    for (let i = 0; i < Math.round(28 * (isEco ? 0.72 : 1)); i++) ctx.addCreature(kit.makeButterfly(rand, butterflyPalette));
+    for (let i = 0; i < Math.round(20 * (isEco ? 0.72 : 1)); i++) ctx.addCreature(kit.makeBee(rand));
+    for (let i = 0; i < Math.round(10 * (isEco ? 0.75 : 1)); i++) ctx.addCreature(kit.makeDragonfly(rand));
+    for (let i = 0; i < Math.round(16 * (isEco ? 0.72 : 1)); i++) ctx.addCreature(kit.makeLadybug(rand));
+
+    // Realistic wildlife: soaring & low-gliding birds, grazing deer/fawns, hopping rabbits, brook swans
+    const birdColors = ['#4a4a55', '#7a5c48', '#5b6b8c', '#d8dee9', '#8b5e46'];
+    for (let i = 0; i < 8; i++) ctx.addCreature(kit.makeBird(rand, birdColors[i % birdColors.length], false));
+    for (let i = 0; i < (isEco ? 5 : 9); i++) ctx.addCreature(kit.makeBird(rand, birdColors[(i + 2) % birdColors.length], true));
+
+    for (let i = 0; i < (isEco ? 3 : 5); i++) ctx.addCreature(kit.makeDeer(rand, i % 2 === 1));
+    for (let i = 0; i < (isEco ? 4 : 8); i++) ctx.addCreature(kit.makeRabbit(rand));
+    for (let i = 0; i < (isEco ? 2 : 4); i++) ctx.addCreature(kit.makeSwan(rand, stream, WATER_Y));
   },
 };
 

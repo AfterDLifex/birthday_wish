@@ -1,9 +1,15 @@
 import * as THREE from 'three';
-import type { WorldContext, WorldDefinition, WorldZone, Creature, CreatureContext } from './world.models';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import type { WorldContext, WorldDefinition, WorldPortal, WorldQuality, WorldZone, Creature, CreatureContext } from './world.models';
 import * as kit from './world-kit';
+import { getWorldTextures, SHARED_TEXTURES } from './world-textures';
 
-const WALK_SPEED = 9;
-const SPRINT_MULT = 1.7;
+const WALK_SPEED = 9.2;
+const SPRINT_MULT = 1.68;
 
 interface Particle {
   pos: THREE.Vector3;
@@ -14,20 +20,40 @@ interface Particle {
   size: number;
 }
 
+export interface JoystickState {
+  active: boolean;
+  ox: number;
+  oy: number;
+  dx: number;
+  dy: number;
+}
+
 /**
- * Owns the WebGL renderer, the third-person camera rig and the frame loop.
- * A world is loaded via loadWorld(); the engine stays alive across worlds so
- * switching between them is instant.
+ * Owns the WebGL renderer, physical atmospheric sky & IBL lighting, HDR bloom composer,
+ * third-person camera rig, mobile touch controls, and frame loop.
  */
 export class WorldEngine {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
+  readonly isMobile: boolean;
 
   private host: HTMLElement;
   private clock = new THREE.Clock();
   private raf = 0;
   private disposed = false;
+  private quality: WorldQuality;
+
+  // post-processing
+  private composer: EffectComposer | null = null;
+  private renderPass: RenderPass | null = null;
+  private bloomPass: UnrealBloomPass | null = null;
+  private outputPass: OutputPass | null = null;
+
+  // physical sky & environment IBL
+  private sky!: Sky;
+  private envRT: THREE.WebGLRenderTarget | null = null;
+  private sunDir = new THREE.Vector3();
 
   // player rig
   private player!: THREE.Group;
@@ -35,19 +61,20 @@ export class WorldEngine {
   private playerVel = new THREE.Vector3();
   private playerYaw = 0;
   private targetYaw = 0;
-  private moveBlend = 0; // 0 idle → 1 full speed (drives bob + FOV)
+  private moveBlend = 0;
 
   // camera rig
   private camYaw = 0.6;
-  private camPitch = 0.42;
-  private camDist = 26; // starts far for the intro glide
-  private camDistTarget = 14;
+  private camPitch = 0.38;
+  private camDist = 26;
+  private camDistTarget = 12.5;
   private introT = 0;
 
   // input
   private keys = new Set<string>();
   private lookPointer: number | null = null;
   private lookLast = { x: 0, y: 0 };
+  private tapStart = { x: 0, y: 0, time: 0 };
   private joyPointer: number | null = null;
   private joyOrigin = { x: 0, y: 0 };
   private joyVec = { x: 0, y: 0 };
@@ -56,10 +83,13 @@ export class WorldEngine {
   private dragged = false;
 
   // world state
+  private currentDef: WorldDefinition | null = null;
   private updaters: ((t: number, dt: number) => void)[] = [];
   private creatures: Creature[] = [];
   private disposers: (() => void)[] = [];
   private zones: WorldZone[] = [];
+  private portals: WorldPortal[] = [];
+  private activePortal: WorldPortal | null = null;
   private zoneIndex = -1;
   private groundAt: (x: number, z: number) => number = () => 0;
   private bounds = { minX: -140, maxX: 140, minZ: -140, maxZ: 140 };
@@ -70,13 +100,15 @@ export class WorldEngine {
   private pick = <T,>(arr: readonly T[]): T => arr[Math.floor(this.rand() * arr.length)];
 
   onZone: ((name: string | null) => void) | null = null;
+  onPortal: ((portal: WorldPortal | null) => void) | null = null;
+  onPortalEnter: ((target: string) => void) | null = null;
   onWorldReady: (() => void) | null = null;
+  onJoystick: ((state: JoystickState) => void) | null = null;
 
   // particles
   private particleGeo!: THREE.BufferGeometry;
   private particlePos!: Float32Array;
   private particleCol!: Float32Array;
-  private particleSize!: Float32Array;
   private particlePoints!: THREE.Points;
   private particles: Particle[] = [];
   private readonly MAX_PARTICLES = 400;
@@ -86,54 +118,152 @@ export class WorldEngine {
   private tmpV = new THREE.Vector3();
   private tmpV2 = new THREE.Vector3();
 
+  private hemi!: THREE.HemisphereLight;
+  private sun!: THREE.DirectionalLight;
+  private sunGlow!: THREE.Sprite;
+  private sunOffset = new THREE.Vector3(105, 82, 130);
+
   constructor(host: HTMLElement) {
     this.host = host;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setSize(host.clientWidth, host.clientHeight);
+    this.isMobile =
+      (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) ||
+      (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && window.innerWidth < 1024);
+    this.quality = this.isMobile ? 'eco' : 'high';
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: !this.isMobile,
+      powerPreference: 'high-performance',
+    });
+    this.applyRendererQuality();
+    this.renderer.setSize(host.clientWidth || 1, host.clientHeight || 1);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 0.92;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     host.appendChild(this.renderer.domElement);
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.touchAction = 'none';
 
-    this.camera = new THREE.PerspectiveCamera(58, host.clientWidth / host.clientHeight, 0.1, 900);
+    this.camera = new THREE.PerspectiveCamera(56, (host.clientWidth || 1) / (host.clientHeight || 1), 0.15, 1200);
     this.camera.position.set(0, 30, 60);
 
+    this.sunDir.copy(this.sunOffset).normalize();
+
+    this.initSkyAndIBL();
     this.initParticles();
     this.ensureLights();
+    this.initPostProcessing();
     this.bindInput();
     this.loop();
+  }
+
+  getQuality(): WorldQuality {
+    return this.quality;
+  }
+
+  setQuality(q: WorldQuality): void {
+    if (this.quality === q) return;
+    this.quality = q;
+    this.applyRendererQuality();
+    if (this.sun) {
+      const sm = q === 'high' ? 2048 : 1024;
+      if (this.sun.shadow.mapSize.width !== sm) {
+        this.sun.shadow.mapSize.set(sm, sm);
+        this.sun.shadow.map?.dispose();
+        this.sun.shadow.map = null;
+      }
+    }
+    this.resize();
+    if (this.currentDef) this.loadWorld(this.currentDef);
+  }
+
+  private applyRendererQuality(): void {
+    const cap = this.quality === 'high' ? (this.isMobile ? 1.5 : 2) : 1.25;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
+  }
+
+  /* ------------------------------ sky & IBL --------------------------------- */
+
+  private initSkyAndIBL(): void {
+    this.sky = new Sky();
+    this.sky.scale.setScalar(10000);
+    const u = this.sky.material.uniforms;
+    u['turbidity'].value = 2.4;
+    u['rayleigh'].value = 1.3;
+    u['mieCoefficient'].value = 0.0045;
+    u['mieDirectionalG'].value = 0.84;
+    u['sunPosition'].value.copy(this.sunDir).multiplyScalar(4000);
+    u['cloudScale'].value = 0.00022;
+    u['cloudSpeed'].value = 0.000025;
+    u['cloudCoverage'].value = 0.4;
+    u['cloudDensity'].value = 0.45;
+    u['cloudElevation'].value = 0.55;
+    this.scene.add(this.sky);
+
+    // Bake sky environment into PMREM for realistic PBR reflections & ambient bounce
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      const envScene = new THREE.Scene();
+      const envSky = new Sky();
+      envSky.scale.setScalar(1000);
+      const eu = envSky.material.uniforms;
+      eu['turbidity'].value = 2.4;
+      eu['rayleigh'].value = 1.3;
+      eu['mieCoefficient'].value = 0.0045;
+      eu['mieDirectionalG'].value = 0.84;
+      eu['sunPosition'].value.copy(this.sunDir).multiplyScalar(400);
+      eu['showSunDisc'].value = 0;
+      envScene.add(envSky);
+      this.envRT = pmrem.fromScene(envScene, 0.04);
+      this.scene.environment = this.envRT.texture;
+      this.scene.environmentIntensity = 0.72;
+      envSky.geometry.dispose();
+      envSky.material.dispose();
+      pmrem.dispose();
+    } catch {
+      /* fallback if WebGL context lacks float PMREM */
+    }
+  }
+
+  private initPostProcessing(): void {
+    const w = Math.max(1, this.host.clientWidth);
+    const h = Math.max(1, this.host.clientHeight);
+    this.composer = new EffectComposer(this.renderer);
+    this.renderPass = new RenderPass(this.scene, this.camera);
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.24, 0.45, 0.95);
+    this.outputPass = new OutputPass();
+    this.composer.addPass(this.renderPass);
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(this.outputPass);
   }
 
   /* --------------------------------- worlds --------------------------------- */
 
   loadWorld(def: WorldDefinition): void {
+    this.currentDef = def;
     this.unloadWorld();
 
-    // reset per-world state
     this.updaters = [];
     this.creatures = [];
     this.disposers = [];
     this.zones = [];
+    this.portals = [];
+    this.activePortal = null;
     this.zoneIndex = -1;
     this.flowerSpots = [];
     this.waterSpots = [];
     this.particles = [];
     this.introT = 0;
     this.camDist = 30;
-    this.camDistTarget = 14;
+    this.camDistTarget = this.isMobile ? 11.5 : 12.5;
 
     const seed = def.id.split('').reduce((a, c) => a + c.charCodeAt(0), 7);
     this.rand = kit.mulberry32(seed * 7919 + 13);
     this.randRange = (a, b) => a + this.rand() * (b - a);
     this.pick = <T,>(arr: readonly T[]): T => arr[Math.floor(this.rand() * arr.length)];
 
-    // baseline atmosphere — worlds may override scene.fog / background
-    this.scene.background = new THREE.Color('#9fd4ff');
-    this.scene.fog = new THREE.Fog('#cfe8ff', 120, 520);
+    this.scene.fog = new THREE.FogExp2('#c9e3f7', 0.0021);
     this.ensureLights();
 
     const ctx: WorldContext = {
@@ -141,6 +271,10 @@ export class WorldEngine {
       camera: this.camera,
       renderer: this.renderer,
       kit,
+      isMobile: this.isMobile,
+      quality: this.quality,
+      sunDirection: this.sunDir,
+      playerPosition: this.playerPos,
       rand: this.rand,
       randRange: this.randRange,
       pick: this.pick,
@@ -150,6 +284,7 @@ export class WorldEngine {
       setBounds: (b) => (this.bounds = b),
       addFlowerSpots: (spots) => this.flowerSpots.push(...spots),
       addWaterSpots: (spots) => this.waterSpots.push(...spots),
+      addPortal: (p) => this.portals.push({ ...p }),
       addZone: (z) => this.zones.push(z),
       addUpdater: (fn) => this.updaters.push(fn),
       addCreature: (c) => {
@@ -159,19 +294,16 @@ export class WorldEngine {
       addDisposer: (fn) => this.disposers.push(fn),
     };
 
-    // default ground/bounds — world may tighten via closures it defines itself
     this.groundAt = () => 0;
     this.bounds = { minX: -140, maxX: 140, minZ: -140, maxZ: 140 };
 
     def.build(ctx);
 
-    // player
-    this.player = kit.makeWanderer();
+    this.player = kit.makeWanderer(def.playerStyle === 'princess' ? { princess: true } : undefined);
     this.playerPos.set(def.spawn.x, this.groundAt(def.spawn.x, def.spawn.z), def.spawn.z);
     this.player.position.copy(this.playerPos);
     this.scene.add(this.player);
 
-    // creature context
     const cctx: CreatureContext = {
       rand: this.rand,
       randRange: this.randRange,
@@ -183,9 +315,8 @@ export class WorldEngine {
     };
     this.creatureCtx = cctx;
 
-    // snap camera behind player
-    this.camYaw = Math.PI * 0.9;
-    this.camPitch = 0.4;
+    this.camYaw = Math.PI * 0.92;
+    this.camPitch = 0.34;
     this.updateCamera(1);
 
     this.onWorldReady?.();
@@ -201,7 +332,6 @@ export class WorldEngine {
     return this.bounds;
   }
 
-  /** Teleport the wanderer — used by the zone quick-travel chips. */
   teleport(x: number, z: number): void {
     this.playerPos.set(x, this.groundAt(x, z), z);
     this.player.position.copy(this.playerPos);
@@ -209,8 +339,7 @@ export class WorldEngine {
   }
 
   private unloadWorld(): void {
-    // remove everything except lights & particle system
-    const keep = new Set<THREE.Object3D>([this.sun, this.hemi, this.sunGlow, this.particlePoints]);
+    const keep = new Set<THREE.Object3D>([this.sky, this.sun, this.hemi, this.sunGlow, this.particlePoints]);
     const toRemove: THREE.Object3D[] = [];
     this.scene.children.forEach((c) => {
       if (!keep.has(c)) toRemove.push(c);
@@ -221,8 +350,8 @@ export class WorldEngine {
         const mesh = o as THREE.Mesh;
         if (mesh.geometry) mesh.geometry.dispose();
         const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
-        if (Array.isArray(mat)) mat.forEach((mm) => mm.dispose());
-        else mat?.dispose();
+        if (Array.isArray(mat)) mat.forEach((mm) => this.disposeMaterialSafe(mm));
+        else if (mat) this.disposeMaterialSafe(mat);
       });
     });
     this.disposers.forEach((fn) => {
@@ -234,30 +363,35 @@ export class WorldEngine {
     });
   }
 
-  /* --------------------------------- lights ---------------------------------- */
+  private disposeMaterialSafe(mat: THREE.Material): void {
+    const m = mat as THREE.MeshStandardMaterial;
+    for (const tex of [m.map, m.normalMap, m.roughnessMap, m.alphaMap, m.bumpMap]) {
+      if (tex && !SHARED_TEXTURES.has(tex)) tex.dispose();
+    }
+    mat.dispose();
+  }
 
-  private hemi!: THREE.HemisphereLight;
-  private sun!: THREE.DirectionalLight;
-  private sunGlow!: THREE.Sprite;
-  private sunOffset = new THREE.Vector3(90, 140, 60);
+  /* --------------------------------- lights ---------------------------------- */
 
   private ensureLights(): void {
     if (!this.hemi) {
-      this.hemi = new THREE.HemisphereLight('#bfe3ff', '#5d8a4e', 0.95);
+      this.hemi = new THREE.HemisphereLight('#c4e4ff', '#4b6e3c', 0.85);
       this.scene.add(this.hemi);
     }
     if (!this.sun) {
-      this.sun = new THREE.DirectionalLight('#fff2d0', 2.4);
+      this.sun = new THREE.DirectionalLight('#fff1d4', 2.8);
       this.sun.castShadow = true;
-      this.sun.shadow.mapSize.set(2048, 2048);
+      const sm = this.quality === 'high' ? 2048 : 1024;
+      this.sun.shadow.mapSize.set(sm, sm);
       const sc = this.sun.shadow.camera;
-      sc.left = -70;
-      sc.right = 70;
-      sc.top = 70;
-      sc.bottom = -70;
+      sc.left = -75;
+      sc.right = 75;
+      sc.top = 75;
+      sc.bottom = -75;
       sc.near = 10;
-      sc.far = 400;
-      this.sun.shadow.bias = -0.0004;
+      sc.far = 420;
+      this.sun.shadow.bias = -0.00045;
+      this.sun.shadow.normalBias = 0.03;
       this.scene.add(this.sun, this.sun.target);
     }
     if (!this.sunGlow) {
@@ -270,9 +404,10 @@ export class WorldEngine {
 
   private onKeyDown = (e: KeyboardEvent) => {
     const k = e.key.toLowerCase();
-    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) {
+    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', 'e'].includes(k)) {
       this.keys.add(k);
       if (k.startsWith('arrow')) e.preventDefault();
+      if (k === 'e' && !e.repeat && this.activePortal) this.onPortalEnter?.(this.activePortal.target);
     }
   };
   private onKeyUp = (e: KeyboardEvent) => this.keys.delete(e.key.toLowerCase());
@@ -283,14 +418,21 @@ export class WorldEngine {
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
     const rect = this.renderer.domElement.getBoundingClientRect();
     const isTouch = e.pointerType === 'touch';
-    if (isTouch && e.clientX - rect.left < rect.width * 0.42 && this.joyPointer === null) {
-      // left thumb = movement joystick
+    if (isTouch && e.clientX - rect.left < rect.width * 0.44 && this.joyPointer === null) {
       this.joyPointer = e.pointerId;
       this.joyOrigin = { x: e.clientX, y: e.clientY };
       this.joyVec = { x: 0, y: 0 };
+      this.onJoystick?.({
+        active: true,
+        ox: e.clientX - rect.left,
+        oy: e.clientY - rect.top,
+        dx: 0,
+        dy: 0,
+      });
     } else if (this.lookPointer === null) {
       this.lookPointer = e.pointerId;
       this.lookLast = { x: e.clientX, y: e.clientY };
+      this.tapStart = { x: e.clientX, y: e.clientY, time: performance.now() };
     }
   };
 
@@ -299,6 +441,7 @@ export class WorldEngine {
     if (prev) this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: prev.type });
     this.updatePinch();
     if (e.pointerId === this.joyPointer) {
+      const rect = this.renderer.domElement.getBoundingClientRect();
       const dx = e.clientX - this.joyOrigin.x;
       const dy = e.clientY - this.joyOrigin.y;
       const len = Math.hypot(dx, dy);
@@ -306,6 +449,13 @@ export class WorldEngine {
       const cl = len > max ? max / len : 1;
       this.joyVec.x = (dx * cl) / max;
       this.joyVec.y = (dy * cl) / max;
+      this.onJoystick?.({
+        active: true,
+        ox: this.joyOrigin.x - rect.left,
+        oy: this.joyOrigin.y - rect.top,
+        dx: dx * cl,
+        dy: dy * cl,
+      });
       return;
     }
     if (e.pointerId !== this.lookPointer) return;
@@ -337,13 +487,21 @@ export class WorldEngine {
     if (e.pointerId === this.joyPointer) {
       this.joyPointer = null;
       this.joyVec = { x: 0, y: 0 };
+      this.onJoystick?.({ active: false, ox: 0, oy: 0, dx: 0, dy: 0 });
     }
-    if (e.pointerId === this.lookPointer) this.lookPointer = null;
+    if (e.pointerId === this.lookPointer) {
+      // Touch tap-to-bloom burst
+      if (e.pointerType === 'touch' && !this.dragged && performance.now() - this.tapStart.time < 280) {
+        const move = Math.hypot(e.clientX - this.tapStart.x, e.clientY - this.tapStart.y);
+        if (move < 8) this.burstAtScreenPoint(e.clientX, e.clientY);
+      }
+      this.lookPointer = null;
+    }
   };
 
   private onWheel = (e: WheelEvent) => {
     e.preventDefault();
-    this.camDistTarget = THREE.MathUtils.clamp(this.camDistTarget * (1 + e.deltaY * 0.0011), 4, 70);
+    this.camDistTarget = THREE.MathUtils.clamp(this.camDistTarget * (1 + e.deltaY * 0.0011), 3.6, 70);
   };
 
   private onClick = (e: MouseEvent) => {
@@ -351,18 +509,21 @@ export class WorldEngine {
       this.dragged = false;
       return;
     }
-    // petal burst where the click lands on the ground
+    this.burstAtScreenPoint(e.clientX, e.clientY);
+  };
+
+  private burstAtScreenPoint(clientX: number, clientY: number): void {
     const rect = this.renderer.domElement.getBoundingClientRect();
-    this.ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    this.ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(this.ndc, this.camera);
     const hits = this.raycaster.intersectObjects(this.scene.children, true);
     for (const h of hits) {
-      if ((h.object as THREE.Mesh).isMesh && h.point.y < 30) {
-        this.burst(h.point.x, h.point.y + 0.2, h.point.z, 10);
+      if ((h.object as THREE.Mesh).isMesh && h.object !== this.sky && h.point.y < 32) {
+        this.burst(h.point.x, h.point.y + 0.25, h.point.z, 16);
         break;
       }
     }
-  };
+  }
 
   private bindInput(): void {
     const el = this.renderer.domElement;
@@ -379,17 +540,19 @@ export class WorldEngine {
   /* -------------------------------- particles -------------------------------- */
 
   private initParticles(): void {
+    const tex = getWorldTextures();
     this.particlePos = new Float32Array(this.MAX_PARTICLES * 3);
     this.particleCol = new Float32Array(this.MAX_PARTICLES * 3);
-    this.particleSize = new Float32Array(this.MAX_PARTICLES);
     this.particleGeo = new THREE.BufferGeometry();
     this.particleGeo.setAttribute('position', new THREE.BufferAttribute(this.particlePos, 3));
     this.particleGeo.setAttribute('color', new THREE.BufferAttribute(this.particleCol, 3));
     const mat = new THREE.PointsMaterial({
-      size: 0.22,
+      map: tex.petalParticle,
+      size: 0.3,
       vertexColors: true,
       transparent: true,
       opacity: 0.95,
+      alphaTest: 0.05,
       depthWrite: false,
       sizeAttenuation: true,
     });
@@ -399,22 +562,22 @@ export class WorldEngine {
   }
 
   /** Petal/sparkle burst at a world position. */
-  burst(x: number, y: number, z: number, n = 14, color?: THREE.ColorRepresentation): void {
+  burst(x: number, y: number, z: number, n = 16, color?: THREE.ColorRepresentation): void {
     const palette = color
       ? [new THREE.Color(color)]
       : ['#ff8fa3', '#ffd166', '#c58bf0', '#ffffff', '#ffb3c7'].map((c) => new THREE.Color(c));
     for (let i = 0; i < n; i++) {
       if (this.particles.length >= this.MAX_PARTICLES) this.particles.shift();
       const a = Math.random() * Math.PI * 2;
-      const up = Math.random() * 3 + 1.5;
-      const sp = Math.random() * 2.4 + 0.8;
+      const up = Math.random() * 3.2 + 1.6;
+      const sp = Math.random() * 2.5 + 0.8;
       this.particles.push({
         pos: new THREE.Vector3(x, y, z),
         vel: new THREE.Vector3(Math.cos(a) * sp, up, Math.sin(a) * sp),
         life: 0,
-        maxLife: 0.8 + Math.random() * 0.7,
+        maxLife: 0.85 + Math.random() * 0.75,
         color: palette[Math.floor(Math.random() * palette.length)],
-        size: 0.12 + Math.random() * 0.14,
+        size: 0.14 + Math.random() * 0.14,
       });
     }
   }
@@ -424,7 +587,7 @@ export class WorldEngine {
     for (const p of this.particles) {
       p.life += dt;
       if (p.life >= p.maxLife) continue;
-      p.vel.y -= 5.5 * dt;
+      p.vel.y -= 5.2 * dt;
       p.pos.addScaledVector(p.vel, dt);
       const k = 1 - p.life / p.maxLife;
       this.particlePos[w * 3] = p.pos.x;
@@ -433,13 +596,11 @@ export class WorldEngine {
       this.particleCol[w * 3] = p.color.r * k;
       this.particleCol[w * 3 + 1] = p.color.g * k;
       this.particleCol[w * 3 + 2] = p.color.b * k;
-      this.particleSize[w] = p.size * k;
       this.particles[w] = p;
       w++;
     }
     this.particles.length = w;
-    const total = this.particles.length;
-    this.particleGeo.setDrawRange(0, total);
+    this.particleGeo.setDrawRange(0, w);
     (this.particleGeo.attributes['position'] as THREE.BufferAttribute).needsUpdate = true;
     (this.particleGeo.attributes['color'] as THREE.BufferAttribute).needsUpdate = true;
   }
@@ -456,18 +617,25 @@ export class WorldEngine {
     this.updateCamera(dt);
     this.updateZones();
 
+    if (this.sky) {
+      this.sky.material.uniforms['time'].value = t;
+    }
+
     for (const fn of this.updaters) fn(t, dt);
     for (const c of this.creatures) c.tick?.(t, dt, this.creatureCtx);
     this.updateParticles(dt);
 
-    // sun shadow frustum follows the player
     if (this.sun && this.player) {
       this.sun.position.copy(this.playerPos).add(this.sunOffset);
       this.sun.target.position.copy(this.playerPos);
-      this.sunGlow.position.copy(this.playerPos).add(this.tmpV.copy(this.sunOffset).normalize().multiplyScalar(380));
+      this.sunGlow.position.copy(this.playerPos).add(this.tmpV.copy(this.sunOffset).normalize().multiplyScalar(420));
     }
 
-    this.renderer.render(this.scene, this.camera);
+    if (this.quality === 'high' && this.composer) {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
   };
 
   private updatePlayer(dt: number): void {
@@ -481,7 +649,6 @@ export class WorldEngine {
     ix += this.joyVec.x;
     iz += this.joyVec.y;
 
-    // desired velocity in world space (camera-relative)
     const desired = this.tmpV.set(0, 0, 0);
     if (ix !== 0 || iz !== 0) {
       const len = Math.hypot(ix, iz);
@@ -493,7 +660,7 @@ export class WorldEngine {
       const speed = WALK_SPEED * sprint;
       desired.set(ix * cos - iz * sin, 0, ix * sin + iz * cos).multiplyScalar(speed);
     }
-    // accelerate / decelerate smoothly instead of snapping to full speed
+
     const blend = Math.min(1, dt * (desired.lengthSq() > 0 ? 9 : 12));
     this.playerVel.lerp(desired, blend);
     const spd = this.playerVel.length();
@@ -504,55 +671,88 @@ export class WorldEngine {
       this.targetYaw = Math.atan2(this.playerVel.x, this.playerVel.z);
     }
 
-    // clamp to bounds
     this.playerPos.x = THREE.MathUtils.clamp(this.playerPos.x, this.bounds.minX, this.bounds.maxX);
     this.playerPos.z = THREE.MathUtils.clamp(this.playerPos.z, this.bounds.minZ, this.bounds.maxZ);
     this.playerPos.y = this.groundAt(this.playerPos.x, this.playerPos.z);
 
-    // smooth turn
     let dy = this.targetYaw - this.playerYaw;
     while (dy > Math.PI) dy -= Math.PI * 2;
     while (dy < -Math.PI) dy += Math.PI * 2;
     this.playerYaw += dy * Math.min(1, dt * (4 + this.moveBlend * 10));
     this.player.rotation.y = this.playerYaw;
 
-    // subtle body bob + lean while walking
+    // Articulated natural princess stride + flowing gown/hair physics
     const t = this.clock.elapsedTime;
+    const stride = Math.sin(t * 10.5);
+    const swing = stride * 0.62 * this.moveBlend;
+
+    const arms = this.player.userData['arms'] as THREE.Object3D[] | undefined;
+    if (arms?.length === 2) {
+      const idleArm = Math.sin(t * 2.1) * 0.035;
+      arms[0].rotation.x = swing + idleArm;
+      arms[1].rotation.x = -swing - idleArm;
+      arms[0].rotation.z = -0.14 - this.moveBlend * 0.06;
+      arms[1].rotation.z = 0.14 + this.moveBlend * 0.06;
+    }
+
+    const legs = this.player.userData['legs'] as THREE.Object3D[] | undefined;
+    if (legs?.length === 2) {
+      legs[0].rotation.x = -stride * 0.45 * this.moveBlend;
+      legs[1].rotation.x = stride * 0.45 * this.moveBlend;
+    }
+
+    const skirt = this.player.userData['bob'] as THREE.Object3D | undefined;
+    if (skirt) {
+      skirt.scale.y = 1 + Math.abs(stride) * 0.035 * this.moveBlend + Math.sin(t * 2.1) * 0.01;
+      skirt.rotation.x = -this.moveBlend * 0.09;
+      skirt.rotation.z = Math.sin(t * 5.25) * 0.03 * this.moveBlend;
+    }
+
+    const hair = this.player.userData['hair'] as THREE.Object3D | undefined;
+    if (hair) {
+      hair.rotation.x = 0.08 + this.moveBlend * 0.34 + Math.sin(t * 10.5) * 0.05 * this.moveBlend + Math.sin(t * 1.9) * 0.025;
+      hair.rotation.z = Math.sin(t * 5.25) * 0.06 * this.moveBlend;
+    }
+
+    const head = this.player.userData['head'] as THREE.Object3D | undefined;
+    if (head) {
+      head.rotation.y = THREE.MathUtils.clamp(dy * 0.25, -0.35, 0.35);
+      head.rotation.x = Math.sin(t * 2.1) * 0.02;
+    }
+
+    this.player.rotation.z = Math.sin(t * 10.5) * 0.035 * this.moveBlend;
     const bob = Math.sin(t * 10.5) * 0.045 * this.moveBlend;
     this.player.position.set(this.playerPos.x, this.playerPos.y + Math.abs(bob), this.playerPos.z);
-    this.player.rotation.x = this.moveBlend * 0.08;
+    this.player.rotation.x = this.moveBlend * 0.05;
   }
 
   private updateCamera(dt: number): void {
     if (!this.player) return;
-    // intro glide: ease from a sweeping view down to follow distance
     if (this.introT < 1) {
-      this.introT = Math.min(1, this.introT + dt / 3.2);
+      this.introT = Math.min(1, this.introT + dt / 3.0);
       const e = 1 - Math.pow(1 - this.introT, 3);
-      this.camDist = THREE.MathUtils.lerp(34, this.camDistTarget, e);
-      this.camPitch = THREE.MathUtils.lerp(0.85, this.camPitch, e);
+      this.camDist = THREE.MathUtils.lerp(32, this.camDistTarget, e);
+      this.camPitch = THREE.MathUtils.lerp(0.75, this.camPitch, e);
     } else {
       this.camDist = THREE.MathUtils.lerp(this.camDist, this.camDistTarget, Math.min(1, dt * 8));
     }
 
     const cp = Math.cos(this.camPitch);
-    const bobY = Math.sin(this.clock.elapsedTime * 10.5) * 0.06 * this.moveBlend;
+    const bobY = Math.sin(this.clock.elapsedTime * 10.5) * 0.05 * this.moveBlend;
     const off = this.tmpV.set(
       Math.sin(this.camYaw) * cp * this.camDist,
-      Math.sin(this.camPitch) * this.camDist + 1.2 + bobY,
+      Math.sin(this.camPitch) * this.camDist + 1.25 + bobY,
       Math.cos(this.camYaw) * cp * this.camDist,
     );
     const desired = this.tmpV2.copy(this.playerPos).add(off);
-    // keep camera above terrain
-    const minY = this.groundAt(desired.x, desired.z) + 0.6;
+    const minY = this.groundAt(desired.x, desired.z) + 0.65;
     if (desired.y < minY) desired.y = minY;
     this.camera.position.lerp(desired, Math.min(1, dt * 14));
     this.tmpV.copy(this.playerPos);
-    this.tmpV.y += 1.1;
+    this.tmpV.y += 1.18;
     this.camera.lookAt(this.tmpV);
 
-    // subtle FOV kick with speed for a sense of motion
-    const targetFov = 58 + this.moveBlend * 7;
+    const targetFov = 56 + this.moveBlend * 6;
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 6);
       this.camera.updateProjectionMatrix();
@@ -560,7 +760,21 @@ export class WorldEngine {
   }
 
   private updateZones(): void {
-    if (!this.player || this.zones.length === 0) return;
+    if (!this.player) return;
+    let portal: WorldPortal | null = null;
+    for (const p of this.portals) {
+      const dx = this.playerPos.x - p.x;
+      const dz = this.playerPos.z - p.z;
+      if (dx * dx + dz * dz < p.radius * p.radius) {
+        portal = p;
+        break;
+      }
+    }
+    if (portal !== this.activePortal) {
+      this.activePortal = portal;
+      this.onPortal?.(portal);
+    }
+    if (this.zones.length === 0) return;
     let idx = -1;
     for (let i = 0; i < this.zones.length; i++) {
       const z = this.zones[i];
@@ -577,7 +791,9 @@ export class WorldEngine {
     }
   }
 
-  /* ctx helpers — setGround/setBounds/addFlowerSpots are wired through WorldContext */
+  getActivePortal(): WorldPortal | null {
+    return this.activePortal;
+  }
 
   resize(): void {
     const w = this.host.clientWidth;
@@ -586,6 +802,8 @@ export class WorldEngine {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this.composer?.setSize(w, h);
+    this.bloomPass?.setSize(w, h);
   }
 
   dispose(): void {
@@ -601,6 +819,10 @@ export class WorldEngine {
     el.removeEventListener('wheel', this.onWheel);
     el.removeEventListener('click', this.onClick);
     this.unloadWorld();
+    this.envRT?.dispose();
+    this.bloomPass?.dispose();
+    this.outputPass?.dispose();
+    this.composer?.dispose();
     this.renderer.dispose();
     el.remove();
   }

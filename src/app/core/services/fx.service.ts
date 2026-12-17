@@ -36,7 +36,7 @@ interface ShootingStar {
   maxLife: number;
 }
 
-const COLORS = ['#e9cf9c', '#8b95f0', '#f0a3b8', '#5fe0c0', '#ffffff', '#ffd97a'];
+const COLORS = ['#d4a853', '#e86f99', '#56a874', '#6da8d8', '#f5c26b', '#ffffff'];
 
 @Injectable({ providedIn: 'root' })
 export class FxService {
@@ -145,8 +145,8 @@ export class FxService {
         s.a += s.tw * s.dir;
         if (s.a > 0.75 || s.a < 0.1) s.dir *= -1;
         ctx.save();
-        ctx.globalAlpha = s.a;
-        ctx.fillStyle = '#fff';
+        ctx.globalAlpha = s.a * 0.45;
+        ctx.fillStyle = '#fff5d6';
         ctx.beginPath();
         ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
         ctx.fill();

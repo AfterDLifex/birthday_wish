@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 
 const THEMES = ['', 'rose', 'mint', 'amber'];
-const THEME_NAMES = ['Starlight', 'Rose Quartz', 'Sea Glass', 'Amber Dusk'];
+const THEME_NAMES = ['Morning Vale', 'Rose Terrace', 'Alpine Brook', 'Castle Golden Hour'];
 const STORAGE_KEY = 'rishika_theme';
 
 @Injectable({ providedIn: 'root' })
