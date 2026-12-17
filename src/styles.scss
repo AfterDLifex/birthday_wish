@@ -760,3 +760,42 @@ img,svg{display:block;max-width:100%;}
 .uni-cards .uni-card:nth-child(4){animation-delay:.18s;}
 .uni-cards .uni-card:nth-child(5){animation-delay:.24s;}
 .uni-cards .uni-card:nth-child(6){animation-delay:.3s;}
+
+/* ------------------------- explorable worlds (3D) ------------------------- */
+.wsh{position:relative;height:min(78vh,780px);min-height:480px;border-radius:var(--r-md);overflow:hidden;background:#0a1420;border:1px solid var(--line);box-shadow:inset 0 0 0 1px rgba(255,255,255,.04),0 24px 60px -30px rgba(0,0,0,.8);}
+.wsh-canvas{position:absolute;inset:0;}
+.wsh-canvas canvas{width:100%!important;height:100%!important;}
+
+.wsh-top{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:flex-start;gap:14px;padding:14px 16px;pointer-events:none;}
+.wsh-top>*{pointer-events:auto;}
+.wsh-back{flex:none;min-height:38px;padding:8px 16px;border-radius:100px;border:1px solid var(--gold-dim);background:rgba(8,12,20,.72);backdrop-filter:blur(10px);color:var(--gold-soft);font-family:var(--f-mono);font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;cursor:pointer;transition:.25s;}
+.wsh-back:hover{border-color:var(--gold);box-shadow:0 0 18px var(--gold-dim);transform:translateY(-1px);}
+.wsh-title{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.wsh-title-name{font-family:var(--f-serif);font-size:clamp(18px,2.6vw,26px);font-weight:600;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.55);letter-spacing:.02em;}
+.wsh-title-tag{font-family:var(--f-body);font-size:12px;color:rgba(255,255,255,.78);text-shadow:0 1px 8px rgba(0,0,0,.6);}
+.wsh-picker{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:46%;}
+.wsh-chip{min-height:32px;padding:6px 14px;border-radius:100px;border:1px solid rgba(255,255,255,.16);background:rgba(10,16,26,.6);backdrop-filter:blur(8px);color:rgba(255,255,255,.75);font-family:var(--f-ui);font-size:11.5px;cursor:pointer;transition:.25s;}
+.wsh-chip:hover{border-color:rgba(255,255,255,.4);color:#fff;}
+.wsh-chip.on{border-color:var(--accent,#7dd87d);color:#fff;background:color-mix(in srgb,var(--accent,#7dd87d) 22%,rgba(10,16,26,.7));box-shadow:0 0 16px color-mix(in srgb,var(--accent,#7dd87d) 30%,transparent);}
+
+.wsh-zone{position:absolute;top:22%;left:50%;transform:translate(-50%,-8px);z-index:5;padding:10px 26px;border-radius:100px;background:rgba(10,16,26,.55);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14);color:#fff;font-family:var(--f-serif);font-size:clamp(15px,2vw,20px);letter-spacing:.06em;opacity:0;transition:opacity .5s,transform .5s;pointer-events:none;white-space:nowrap;text-shadow:0 1px 10px rgba(0,0,0,.7);}
+.wsh-zone.show{opacity:1;transform:translate(-50%,0);}
+
+.wsh-zones{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);z-index:5;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:92%;pointer-events:none;}
+.wsh-zones>*{pointer-events:auto;}
+.wsh-zone-chip{min-height:34px;padding:7px 16px;border-radius:100px;border:1px solid rgba(255,255,255,.18);background:rgba(10,16,26,.62);backdrop-filter:blur(10px);color:rgba(255,255,255,.85);font-family:var(--f-ui);font-size:12px;cursor:pointer;transition:.25s;white-space:nowrap;}
+.wsh-zone-chip:hover{border-color:var(--accent,#7dd87d);color:#fff;box-shadow:0 0 18px color-mix(in srgb,var(--accent,#7dd87d) 35%,transparent);transform:translateY(-2px);}
+
+.wsh-hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:5;padding:8px 18px;border-radius:100px;background:rgba(8,12,22,.66);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.72);font-family:var(--f-ui);font-size:11.5px;letter-spacing:.03em;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis;pointer-events:none;}
+.wsh-hint b{color:var(--gold-soft,#f2e6c9);font-weight:600;}
+
+@media (max-width:640px){
+  .wsh{height:70vh;min-height:420px;}
+  .wsh-hint{font-size:10.5px;bottom:10px;}
+  .wsh-zones{bottom:52px;}
+  .wsh-picker{display:none;}
+}
+@media (prefers-reduced-motion:reduce){
+  .wsh-zone,.wsh-zone-chip,.wsh-chip,.wsh-back{transition:none;}
+}
+.wsh-loading{display:grid;place-items:center;height:min(78vh,780px);min-height:480px;border-radius:var(--r-md);border:1px solid var(--line);background:linear-gradient(180deg,#9fd4ff,#cfe8ff);color:#2c4a33;font-family:var(--f-serif);font-size:20px;letter-spacing:.08em;}
