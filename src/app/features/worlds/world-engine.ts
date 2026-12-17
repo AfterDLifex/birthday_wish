@@ -525,9 +525,19 @@ export class WorldEngine {
     this.playerYaw += dy * Math.min(1, dt * (4 + this.moveBlend * 10));
     this.player.rotation.y = this.playerYaw;
 
-    // subtle body bob + lean while walking
+    // walk cycle: arms swing opposite each other, body sways, skirt bounces
     const t = this.clock.elapsedTime;
-    const bob = Math.sin(t * 10.5) * 0.045 * this.moveBlend;
+    const swing = Math.sin(t * 10.5) * 0.65 * this.moveBlend;
+    const arms = this.player.userData['arms'] as THREE.Object3D[] | undefined;
+    if (arms?.length === 2) {
+      arms[0].rotation.x = swing;
+      arms[1].rotation.x = -swing;
+    }
+    const skirt = this.player.userData['bob'] as THREE.Object3D | undefined;
+    if (skirt) skirt.scale.y = 1 + Math.abs(Math.sin(t * 10.5)) * 0.05 * this.moveBlend + Math.sin(t * 2.2) * 0.012;
+    this.player.rotation.z = Math.sin(t * 10.5) * 0.045 * this.moveBlend;
+
+    const bob = Math.sin(t * 10.5) * 0.05 * this.moveBlend;
     this.player.position.set(this.playerPos.x, this.playerPos.y + Math.abs(bob), this.playerPos.z);
     this.player.rotation.x = this.moveBlend * 0.08;
   }

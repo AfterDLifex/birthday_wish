@@ -41,12 +41,12 @@ interface ZoneDef extends WorldZone {
 }
 
 const ZONES: ZoneDef[] = [
-  { id: 'meadow', name: 'Flower Crown Meadow', x: 0, z: 12, radius: 30, flowerMix: ['daisy', 'tulip', 'rose'], density: 240 },
-  { id: 'roses', name: 'Rose Terrace', x: -62, z: 28, radius: 26, flowerMix: ['rose', 'rose', 'lavender', 'tulip'], density: 220 },
-  { id: 'sunflowers', name: 'Sunflower Field', x: 66, z: -28, radius: 28, flowerMix: ['sunflower', 'sunflower', 'daisy'], density: 180 },
-  { id: 'brook', name: 'Brookside', x: -14, z: -72, radius: 24, flowerMix: ['daisy', 'lavender', 'tulip'], density: 160 },
-  { id: 'pines', name: 'Pine Grove', x: -8, z: 92, radius: 30, flowerMix: ['lavender', 'daisy', 'rose'], density: 140 },
-  { id: 'castle', name: "Princess's Castle", x: 20, z: -108, radius: 30, flowerMix: ['rose', 'tulip'], density: 80 },
+  { id: 'meadow', name: 'Flower Crown Meadow', x: 0, z: 12, radius: 30, flowerMix: ['daisy', 'tulip', 'rose'], density: 420 },
+  { id: 'roses', name: 'Rose Terrace', x: -62, z: 28, radius: 26, flowerMix: ['rose', 'rose', 'lavender', 'tulip'], density: 380 },
+  { id: 'sunflowers', name: 'Sunflower Field', x: 66, z: -28, radius: 28, flowerMix: ['sunflower', 'sunflower', 'daisy'], density: 300 },
+  { id: 'brook', name: 'Brookside', x: -14, z: -72, radius: 24, flowerMix: ['daisy', 'lavender', 'tulip'], density: 280 },
+  { id: 'pines', name: 'Pine Grove', x: -8, z: 92, radius: 30, flowerMix: ['lavender', 'daisy', 'rose'], density: 240 },
+  { id: 'castle', name: "Princess's Castle", x: 20, z: -108, radius: 30, flowerMix: ['rose', 'tulip'], density: 140 },
 ];
 
 /* Glowing doorways — walk into one and press E (or tap) to visit that feature. */
@@ -172,7 +172,7 @@ export const valleyGardenWorld: WorldDefinition = {
           rand,
           place: zoneSampler(zone, 3),
           groundAt: ground,
-          scale: [0.85, 1.4],
+          scale: [0.95, 1.8],
         });
         flowerSpotsAll.push(...res.headPositions);
       });
@@ -249,6 +249,28 @@ export const valleyGardenWorld: WorldDefinition = {
       scale: [0.5, 2.2],
     });
 
+    /* --------------------------- garden footpath ----------------------------- */
+
+    // a winding dirt path from the meadow to the castle forecourt
+    const pathPts: { x: number; z: number }[] = [];
+    for (let z = 20; z >= -96; z -= 8) {
+      const t = (20 - z) / 116;
+      pathPts.push({ x: 2 + Math.sin(t * Math.PI * 1.6) * 7 + t * 10, z });
+    }
+    const path = kit.buildWaterRibbon(pathPts, 0, 3.2, '#b98d5f');
+    const pathMat = path.material as THREE.MeshStandardMaterial;
+    pathMat.transparent = false;
+    pathMat.opacity = 1;
+    pathMat.roughness = 1;
+    // drape the ribbon over the terrain
+    const pathPos = path.geometry.attributes['position'] as THREE.BufferAttribute;
+    for (let i = 0; i < pathPos.count; i++) {
+      pathPos.setY(i, ground(pathPos.getX(i), pathPos.getZ(i)) + 0.07);
+    }
+    pathPos.needsUpdate = true;
+    path.receiveShadow = true;
+    ctx.scene.add(path);
+
     /* ------------------------------ the castle ------------------------------- */
 
     const castle = kit.makeCastle();
@@ -305,11 +327,11 @@ export const valleyGardenWorld: WorldDefinition = {
     /* -------------------------------- creatures ------------------------------- */
 
     const butterflyPalette = ['#ff8fa3', '#ffd166', '#c58bf0', '#7fd8ff', '#ff9e6d', '#f2f2f2'];
-    for (let i = 0; i < 14; i++) ctx.addCreature(kit.makeButterfly(rand, butterflyPalette));
-    for (let i = 0; i < 10; i++) ctx.addCreature(kit.makeBee(rand));
-    for (let i = 0; i < 6; i++) ctx.addCreature(kit.makeDragonfly(rand));
-    for (let i = 0; i < 10; i++) ctx.addCreature(kit.makeLadybug(rand));
-    for (let i = 0; i < 5; i++) ctx.addCreature(kit.makeBird(rand, ['#4a4a55', '#7a5c48', '#5b6b8c'][i % 3]));
+    for (let i = 0; i < 20; i++) ctx.addCreature(kit.makeButterfly(rand, butterflyPalette));
+    for (let i = 0; i < 16; i++) ctx.addCreature(kit.makeBee(rand));
+    for (let i = 0; i < 8; i++) ctx.addCreature(kit.makeDragonfly(rand));
+    for (let i = 0; i < 14; i++) ctx.addCreature(kit.makeLadybug(rand));
+    for (let i = 0; i < 7; i++) ctx.addCreature(kit.makeBird(rand, ['#4a4a55', '#7a5c48', '#5b6b8c'][i % 3]));
   },
 };
 

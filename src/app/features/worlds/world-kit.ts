@@ -681,63 +681,89 @@ export function makePollen(rand: () => number, opts: PollenOptions): { points: T
 
 /* --------------------------------- creatures --------------------------------- */
 
-/** The little wanderer the player controls — a round explorer with a sun hat. */
+/** The player character — a storybook princess in a ball gown (or a wanderer with a sun hat). */
 export function makeWanderer(opts?: { princess?: boolean }): THREE.Group {
   const princess = opts?.princess ?? false;
   const g = new THREE.Group();
   const skin = new THREE.MeshStandardMaterial({ color: '#ffd9b8', roughness: 0.8 });
-  const dress = new THREE.MeshStandardMaterial({ color: princess ? '#ff8fb8' : '#e86a92', roughness: 0.8 });
+  const dress = new THREE.MeshStandardMaterial({ color: princess ? '#ff8fb8' : '#e86a92', roughness: 0.75 });
+  const dressDark = new THREE.MeshStandardMaterial({ color: princess ? '#f27ba6' : '#d14e7c', roughness: 0.8 });
   const hatMat = new THREE.MeshStandardMaterial({ color: princess ? '#ffd166' : '#f2c66d', roughness: 0.9 });
 
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10), dress);
-  body.scale.set(1, princess ? 1.3 : 1.15, 0.9);
-  body.position.y = 0.5;
-  body.castShadow = true;
+  // ball gown: flared cone skirt + fitted bodice
+  const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.85, 14), dress);
+  skirt.position.y = 0.42;
+  skirt.castShadow = true;
+  const bodice = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), dressDark);
+  bodice.scale.set(1, 1.15, 0.85);
+  bodice.position.y = 0.92;
+  bodice.castShadow = true;
+  // skirt hem trim
+  const hem = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.045, 8, 18), new THREE.MeshStandardMaterial({ color: '#fff0f5', roughness: 0.7 }));
+  hem.rotation.x = Math.PI / 2;
+  hem.position.y = 0.06;
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), skin);
-  head.position.y = 0.98;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 14, 12), skin);
+  head.position.y = 1.28;
   head.castShadow = true;
+  // eyes
+  const eyeMat = new THREE.MeshStandardMaterial({ color: '#3a2a20' });
+  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 5), eyeMat);
+  eyeL.position.set(-0.085, 1.3, 0.2);
+  const eyeR = eyeL.clone();
+  eyeR.position.x = 0.085;
 
-  const extras: THREE.Object3D[] = [body, head];
+  const extras: THREE.Object3D[] = [skirt, bodice, hem, head, eyeL, eyeR];
   if (princess) {
-    // hair peeking from under the tiara
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 8), new THREE.MeshStandardMaterial({ color: '#5a3a22', roughness: 0.9 }));
-    hair.position.set(0, 1.0, -0.06);
-    hair.scale.set(1, 0.9, 1);
+    // long hair falling behind the shoulders
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), new THREE.MeshStandardMaterial({ color: '#6b4226', roughness: 0.9 }));
+    hair.position.set(0, 1.24, -0.1);
+    hair.scale.set(1, 1.05, 0.95);
+    const hairTail = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.4, 4, 8), hair.material);
+    hairTail.position.set(0, 0.95, -0.24);
+    hairTail.rotation.x = 0.25;
     // tiny golden tiara with a gem
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.21, 0.05, 10, 1, true), hatMat);
-    band.position.y = 1.2;
-    const gem = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshStandardMaterial({ color: '#7fd8ff', roughness: 0.2, metalness: 0.4 }));
-    gem.position.y = 1.24;
-    extras.push(hair, band, gem);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.2, 0.05, 10, 1, true), hatMat);
+    band.position.y = 1.5;
+    const gem = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshStandardMaterial({ color: '#ff8fb8', roughness: 0.2, metalness: 0.4, emissive: '#ff8fb8', emissiveIntensity: 0.4 }));
+    gem.position.y = 1.54;
+    extras.push(hair, hairTail, band, gem);
   } else {
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.05, 14), hatMat);
-    brim.position.y = 1.16;
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), hatMat);
-    dome.position.y = 1.17;
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.44, 0.05, 14), hatMat);
+    brim.position.y = 1.44;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), hatMat);
+    dome.position.y = 1.45;
     dome.scale.y = 0.75;
     extras.push(brim, dome);
   }
 
-  const pack = princess
-    ? null
-    : new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshStandardMaterial({ color: '#7fb069', roughness: 0.9 }));
-  if (pack) {
-    pack.position.set(0, 0.62, -0.26);
-    pack.scale.set(0.9, 1.1, 0.6);
-    extras.push(pack);
+  // arms on shoulder pivots so the engine can swing them while walking
+  const arms: THREE.Group[] = [];
+  for (const side of [-1, 1]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * 0.3, 1.02, 0);
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.26, 4, 8), skin);
+    arm.position.y = -0.16;
+    arm.castShadow = true;
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), skin);
+    hand.position.y = -0.32;
+    pivot.add(arm, hand);
+    extras.push(pivot);
+    arms.push(pivot);
   }
 
   // soft blob shadow so the character feels grounded without shadow maps
   const blob = new THREE.Mesh(
-    new THREE.CircleGeometry(0.4, 20),
+    new THREE.CircleGeometry(0.42, 20),
     new THREE.MeshBasicMaterial({ color: '#1d3a1a', transparent: true, opacity: 0.22, depthWrite: false }),
   );
   blob.rotation.x = -Math.PI / 2;
   blob.position.y = 0.03;
 
   g.add(blob, ...extras);
-  g.userData['height'] = 1.2;
+  g.userData['height'] = 1.5;
+  g.userData['arms'] = arms;
+  g.userData['bob'] = skirt;
   return g;
 }
 
@@ -1060,74 +1086,94 @@ export function makeCastle(): THREE.Group {
   const wood = new THREE.MeshStandardMaterial({ color: '#7a5230', roughness: 0.9 });
   const gold = new THREE.MeshStandardMaterial({ color: '#d4a853', roughness: 0.4, metalness: 0.5 });
 
-  // keep
-  const keep = new THREE.Mesh(new THREE.BoxGeometry(7, 6.5, 6), stone);
-  keep.position.y = 3.25;
+  // keep — grand two-tier hall
+  const keep = new THREE.Mesh(new THREE.BoxGeometry(9.5, 8, 8), stone);
+  keep.position.y = 4;
   keep.castShadow = true;
   g.add(keep);
+  const upper = new THREE.Mesh(new THREE.BoxGeometry(6.5, 3.4, 6), stoneDark);
+  upper.position.y = 9.4;
+  upper.castShadow = true;
+  g.add(upper);
+  const upperRoof = new THREE.Mesh(new THREE.ConeGeometry(4.6, 2.6, 4), roofMat);
+  upperRoof.rotation.y = Math.PI / 4;
+  upperRoof.position.y = 12.4;
+  upperRoof.castShadow = true;
+  g.add(upperRoof);
+
+  // banners on the keep front
+  const bannerCols = ['#ff8fb8', '#ffd166', '#8b95f0', '#5fe0c0'];
+  bannerCols.forEach((c, i) => {
+    const banner = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 2.4), new THREE.MeshStandardMaterial({ color: c, side: THREE.DoubleSide }));
+    banner.position.set(-3 + i * 2, 6.4, 4.05);
+    g.add(banner);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.1, 5), wood);
+    rod.rotation.z = Math.PI / 2;
+    rod.position.set(-3 + i * 2, 7.7, 4.05);
+    g.add(rod);
+  });
 
   // battlements along keep top
-  for (let i = 0; i < 6; i++) {
-    const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.7, 0.5), stoneDark);
-    merlon.position.set(-2.8 + i * 1.15, 6.85, 3.05);
+  for (let i = 0; i < 8; i++) {
+    const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.8, 0.5), stoneDark);
+    merlon.position.set(-3.9 + i * 1.1, 8.4, 4.05);
     g.add(merlon);
     const merlon2 = merlon.clone();
-    merlon2.position.z = -3.05;
+    merlon2.position.z = -4.05;
     g.add(merlon2);
   }
 
-  // corner towers
-  const towerPos: [number, number][] = [[-4.4, -4], [4.4, -4], [-4.4, 4], [4.4, 4]];
+  // corner towers — six around the walls
+  const towerPos: [number, number][] = [[-6, -5.5], [6, -5.5], [-6, 5.5], [6, 5.5], [0, -6.8], [0, 6.8]];
   towerPos.forEach(([x, z], i) => {
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.7, 8.5, 10), stone);
-    tower.position.set(x, 4.25, z);
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 2.1, 11, 10), stone);
+    tower.position.set(x, 5.5, z);
     tower.castShadow = true;
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.9, 3.2, 10), i % 2 ? roofMat2 : roofMat);
-    roof.position.set(x, 10.1, z);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.4, 4, 10), i % 2 ? roofMat2 : roofMat);
+    roof.position.set(x, 13, z);
     roof.castShadow = true;
-    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), gold);
-    finial.position.set(x, 11.9, z);
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), gold);
+    finial.position.set(x, 15.3, z);
     g.add(tower, roof, finial);
-    // flag on alternating towers
-    if (i % 2 === 0) {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 5), wood);
-      pole.position.set(x, 12.9, z);
-      const flag = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.1, 4), new THREE.MeshStandardMaterial({ color: i === 0 ? '#ff8fb8' : '#ffd166', side: THREE.DoubleSide }));
-      flag.rotation.z = -Math.PI / 2;
-      flag.position.set(x + 0.55, 13.7, z);
-      g.add(pole, flag);
-    }
+    // flag on every tower
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.6, 5), wood);
+    pole.position.set(x, 16.4, z);
+    const flag = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.3, 4), new THREE.MeshStandardMaterial({ color: bannerCols[i % 4], side: THREE.DoubleSide }));
+    flag.rotation.z = -Math.PI / 2;
+    flag.position.set(x + 0.65, 17.2, z);
+    g.add(pole, flag);
   });
 
   // grand door (front, +z face)
-  const door = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3.2, 0.3), wood);
-  door.position.set(0, 1.6, 3.05);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(2.2, 4, 0.35), wood);
+  door.position.set(0, 2, 4.05);
   g.add(door);
-  const arch = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.3, 12, 1, false, 0, Math.PI), stoneDark);
+  const arch = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.35, 12, 1, false, 0, Math.PI), stoneDark);
   arch.rotation.z = Math.PI / 2;
   arch.rotation.y = Math.PI / 2;
-  arch.position.set(0, 3.2, 3.05);
+  arch.position.set(0, 4.1, 4.05);
   g.add(arch);
 
   // glowing windows
   const winMat = new THREE.MeshBasicMaterial({ color: '#ffd98a' });
-  [[-1.8, 4.6, 3.06], [1.8, 4.6, 3.06], [-2.6, 2.4, 3.06], [2.6, 2.4, 3.06]].forEach(([x, y, z]) => {
-    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.8), winMat);
+  [[-2.6, 5.6, 4.06], [2.6, 5.6, 4.06], [-3.4, 3, 4.06], [3.4, 3, 4.06], [-1.4, 7.2, 4.06], [1.4, 7.2, 4.06]].forEach(([x, y, z]) => {
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.9), winMat);
     win.position.set(x, y, z);
     g.add(win);
   });
   // tower windows
   towerPos.forEach(([x, z]) => {
-    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.6), winMat);
-    win.position.set(x, 5.4, z + (z > 0 ? 1.72 : -1.72));
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.7), winMat);
+    const off = 2.15;
+    win.position.set(x, 7, z + (z > 0 ? off : -off));
     if (z < 0) win.rotation.y = Math.PI;
     g.add(win);
   });
 
   // steps up to the door
   for (let i = 0; i < 3; i++) {
-    const step = new THREE.Mesh(new THREE.BoxGeometry(3 - i * 0.4, 0.25, 1), stoneDark);
-    step.position.set(0, 0.12 + i * 0.25, 3.6 + i * 0.9);
+    const step = new THREE.Mesh(new THREE.BoxGeometry(3.6 - i * 0.5, 0.25, 1.2), stoneDark);
+    step.position.set(0, 0.12 + i * 0.25, 5 + i * 1);
     g.add(step);
   }
   return g;
