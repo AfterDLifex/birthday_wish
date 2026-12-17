@@ -461,6 +461,79 @@ export const valleyGardenWorld: WorldDefinition = {
       ctx.addCreature(portal);
     });
 
+    /* --------------------- peaceful garden furniture ----------------------- */
+
+    // flower-covered arch at the meadow entrance — the classic fairytale gate
+    const woodMat = new THREE.MeshStandardMaterial({ color: '#8a5a33', roughness: 0.9 });
+    const archG = new THREE.Group();
+    const postGeo = new THREE.CylinderGeometry(0.14, 0.18, 3.1, 8);
+    for (const side of [-1, 1]) {
+      const post = new THREE.Mesh(postGeo, woodMat);
+      post.position.set(side * 1.7, 1.55, 0);
+      post.castShadow = true;
+      archG.add(post);
+    }
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.28, 0.3), woodMat);
+    beam.position.y = 3.2;
+    beam.castShadow = true;
+    archG.add(beam);
+    // climbing roses over the arch
+    const roseMat = new THREE.MeshStandardMaterial({ color: '#e85d9e', roughness: 0.8 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: '#4c9e4f', roughness: 1 });
+    for (let i = 0; i < 26; i++) {
+      const side = rand() < 0.5 ? -1 : 1;
+      const t = rand();
+      const bx = side * (1.7 - t * 1.4);
+      const by = 0.4 + t * 2.6 + Math.sin(t * Math.PI) * 0.35;
+      const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.09 + rand() * 0.05, 7, 5), roseMat);
+      bloom.position.set(bx + (rand() - 0.5) * 0.5, by, (rand() - 0.5) * 0.4);
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 4), leafMat);
+      leaf.scale.set(1.4, 0.4, 0.8);
+      leaf.position.set(bx + (rand() - 0.5) * 0.6, by - 0.08, (rand() - 0.5) * 0.5);
+      archG.add(bloom, leaf);
+    }
+    archG.position.set(3, ground(3, 24) , 24);
+    archG.rotation.y = Math.atan2(20 - 3, -96 - 24) + Math.PI;
+    ctx.scene.add(archG);
+
+    // benches + lanterns resting along the garden path
+    const benchSeat = new THREE.MeshStandardMaterial({ color: '#a5714a', roughness: 0.85 });
+    const benchLeg = new THREE.MeshStandardMaterial({ color: '#3a3f4a', roughness: 0.6, metalness: 0.4 });
+    const lanternGlow = new THREE.MeshBasicMaterial({ color: '#ffd98a' });
+    const benchSpots: [number, number][] = [[-2, 2], [9, -30], [-6, -58]];
+    benchSpots.forEach(([bx, bz], i) => {
+      const b = new THREE.Group();
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.09, 0.5), benchSeat);
+      seat.position.y = 0.55;
+      seat.castShadow = true;
+      const back = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.5, 0.08), benchSeat);
+      back.position.set(0, 0.95, -0.24);
+      back.rotation.x = -0.18;
+      back.castShadow = true;
+      b.add(seat, back);
+      for (const lx of [-0.7, 0.7]) {
+        const legM = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55, 0.45), benchLeg);
+        legM.position.set(lx, 0.28, 0);
+        b.add(legM);
+      }
+      b.position.set(bx, ground(bx, bz), bz);
+      b.rotation.y = (i * 2.1) % Math.PI;
+      ctx.scene.add(b);
+    });
+    const lanternSpots: [number, number][] = [[5, 14], [14, -44], [24, -80]];
+    lanternSpots.forEach(([lx, lz]) => {
+      const lg = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 2.4, 6), benchLeg);
+      pole.position.y = 1.2;
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), lanternGlow);
+      lamp.position.y = 2.5;
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.2, 6), benchLeg);
+      cap.position.y = 2.72;
+      lg.add(pole, lamp, cap);
+      lg.position.set(lx, ground(lx, lz), lz);
+      ctx.scene.add(lg);
+    });
+
     /* ------------------------------ fairy dust ------------------------------- */
 
     // glowing motes that drift and twinkle like fairy magic over the meadow
